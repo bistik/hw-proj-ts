@@ -41,8 +41,16 @@ export default function ConfirmModal({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (open) dialog.showModal();
-    else dialog.close();
+    if (open) {
+      // Start every opening clean: Esc can close the dialog while a
+      // confirm is in flight, and the rejection lands after the close
+      // event. Clear the error here, or the reopened modal shows that
+      // stale message (PR #107 review).
+      setError(null);
+      dialog.showModal();
+    } else {
+      dialog.close();
+    }
   }, [open]);
 
   return (
