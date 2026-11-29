@@ -39,6 +39,16 @@ export default defineConfig({
       TURSO_DATABASE_URL: "file:./tests/e2e/e2e-test.db",
       TURSO_AUTH_TOKEN: "local-e2e-file-db",
       BETTER_AUTH_URL: "http://localhost:3100",
+      // The limiter always runs in E2E (src/lib/email/rate-limit.ts). The
+      // suite signs a user up through the real API in almost every spec.
+      // E2E has no proxy headers, so every sign-up counts against one
+      // shared per-IP bucket. The whole suite fits into one 900-second
+      // window, and the default limit of 100 is too small: the sign-ups
+      // crossed it (PR #107 CI run) and a setup call got a 429. Raise the
+      // ceiling for this suite only. The rate-limit contract suite
+      // (playwright.rate-limit.config.ts) runs its own server with its
+      // own strict limits, so the contract stays tested.
+      EMAIL_RATE_LIMIT_PER_IP: "1000",
       // Mailpit transport (src/lib/email/send.ts) for the invite-email spec.
       // Local only: on CI Mailpit does not exist, and a set but unreachable
       // MAILPIT_URL would make every send fail. Override with MAILPIT_URL on
