@@ -11,7 +11,7 @@ import {
   useNavigate,
   useRouter,
 } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 // The sign-up form navigates here with ?signUp=true (issue #60): the
@@ -21,6 +21,13 @@ import { z } from "zod";
 const dashboardSearchSchema = z.object({
   signUp: z.boolean().optional(),
 });
+
+// PR #108 review: keep the button disabled for a short cooldown after a
+// successful send. One click consumes one slot of the server's
+// per-address limit (10 requests per 15 minutes,
+// src/lib/email/rate-limit.ts). Rapid repeated clicks would burn the
+// bucket, and the next click would answer 429 with a generic error.
+const RESEND_COOLDOWN_MS = 60_000;
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (search: Record<string, unknown>) =>
@@ -45,6 +52,17 @@ function RouteComponent() {
   const [resendState, setResendState] = useState<
     "idle" | "sending" | "sent" | "error"
   >("idle");
+  // True while the post-send cooldown runs (see RESEND_COOLDOWN_MS).
+  const [resendCooldown, setResendCooldown] = useState(false);
+  // Cleared on unmount, so a navigation cannot leave the cooldown's
+  // setTimeout pending against a gone component.
+  const cooldownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
+    },
+    [],
+  );
 
   // POST /api/auth/send-verification-email through better-auth's client.
   // The server sends the email only when the address matches the session
@@ -58,6 +76,11 @@ function RouteComponent() {
       });
       if (resendError) throw resendError;
       setResendState("sent");
+      setResendCooldown(true);
+      cooldownTimer.current = setTimeout(
+        () => setResendCooldown(false),
+        RESEND_COOLDOWN_MS,
+      );
     } catch (err) {
       console.error("Failed to re-send verification email", err);
       setResendState("error");
@@ -116,14 +139,15 @@ function RouteComponent() {
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            disabled={resendState === "sending"}
+            disabled={resendState === "sending" || resendCooldown}
             onClick={() => void handleResendVerification()}
           >
             Re-send verification email
           </button>
           {resendState === "sent" && (
             <div role="status" className="alert alert-success mt-2">
-              Verification email sent. Check your inbox.
+              Verification email sent. Check your inbox. Please wait one
+              minute before you request a new email.
             </div>
           )}
           {resendState === "error" && (

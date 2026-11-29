@@ -102,6 +102,14 @@ test.describe("re-send verification email UI", () => {
       "the dashboard should confirm that the email was sent",
     ).toBeVisible();
 
+    // PR #108 review: the button stays disabled for a short cooldown after
+    // "sent", so repeated clicks cannot burn the server's per-address
+    // rate-limit bucket (src/lib/email/rate-limit.ts).
+    await expect(
+      page.getByRole("button", { name: RESEND_BUTTON_NAME }),
+      "the button should cool down right after a successful send",
+    ).toBeDisabled();
+
     // A new email must arrive, carrying a fresh token so an expired or used
     // first link cannot stand in for it.
     const second = await waitForMailpitMessage(user.email, (message) => {
