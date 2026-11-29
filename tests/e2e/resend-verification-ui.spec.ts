@@ -13,14 +13,20 @@ import { TEST_USER } from "./test-user";
 // by email-verification.spec.ts), but the UI does not call it. A user whose
 // verification link expired must ask for a new email through the API.
 //
-// Contract this spec defines for the implementation (red phase):
-// - The dashboard shows a "Re-send verification email" button to every
-//   unverified user. The entry must not depend on the ?signUp=true banner
-//   (issue #60): a user with an expired link logs in through the normal
-//   /login form, which lands on /dashboard without that search param.
+// PR #108 review: the entry point lives on its own page, /verify-email,
+// not on the dashboard. Features that require a verified email reject
+// unverified users with EMAIL_UNVERIFIED_MESSAGE
+// (src/routes/_authenticated/courses/route.tsx), and that message links
+// to /verify-email.
+//
+// Contract this spec defines for the implementation:
+// - The dashboard does not show a "Re-send verification email" button.
+// - The /courses gate shows an unverified user the "Verify your email"
+//   message, and that message links to /verify-email.
+// - /verify-email shows the "Re-send verification email" button to an
+//   unverified user, and the click calls the re-send endpoint. The page
+//   then shows a "verification email sent" notice (role="status").
 // - The button is invisible to verified users.
-// - The click calls the re-send endpoint, and the dashboard shows a
-//   "verification email sent" notice (role="status").
 
 /** The entry point's accessible name. One regex, so every test asserts the same name. */
 const RESEND_BUTTON_NAME = /re-?send verification email/i;
@@ -36,7 +42,7 @@ function uniqueResendUser() {
 }
 
 test.describe("re-send verification email UI", () => {
-  test("shows the re-send entry point to an unverified user on the dashboard", async ({
+  test("routes an unverified user from the /courses gate to the re-send page", async ({
     page,
   }) => {
     // signUpViaApi leaves the email_verified flag alone, so this user is
@@ -45,25 +51,53 @@ test.describe("re-send verification email UI", () => {
     await signUpViaApi(user);
 
     // The normal login path: no ?signUp=true. A user whose verification
-    // link expired arrives this way and still needs the entry point.
+    // link expired arrives this way and lands on /dashboard.
     await loginViaUi(page, user);
     await expect(page).toHaveURL(/\/dashboard/);
 
+    // PR #108 review: the dashboard does not carry the re-send button.
     await expect(
       page.getByRole("button", { name: RESEND_BUTTON_NAME }),
-      "the dashboard should show the re-send entry point to an unverified user",
+      "the dashboard no longer shows the re-send entry point",
+    ).toHaveCount(0);
+
+    // The feature that requires a verified email rejects the user and
+    // shows the "check your inbox" message with a link (courses/route.tsx
+    // throws UnauthorizedError with EMAIL_UNVERIFIED_MESSAGE).
+    await page.goto("/courses");
+    const gate = page
+      .getByRole("heading", { name: "Verify your email" })
+      .locator("..");
+    await expect(
+      gate,
+      "the /courses gate should show the email-unverified message",
+    ).toContainText(/check your inbox for the verification link/i);
+
+    // The message links to the re-send page.
+    await page
+      .getByRole("link", { name: RESEND_BUTTON_NAME })
+      .click();
+    await expect(page).toHaveURL(/\/verify-email/);
+
+    await expect(
+      page.getByRole("button", { name: RESEND_BUTTON_NAME }),
+      "/verify-email should show the re-send entry point to an unverified user",
     ).toBeVisible();
   });
 
   test("hides the re-send entry point from a verified user", async ({ page }) => {
     // TEST_USER is seeded verified (global-setup.ts, ensureSignedUp).
     await loginViaUi(page, TEST_USER);
-    await expect(page).toHaveURL(/\/dashboard/);
+    await page.goto("/verify-email");
 
     await expect(
       page.getByRole("button", { name: RESEND_BUTTON_NAME }),
       "a verified user does not need the re-send entry point",
     ).toHaveCount(0);
+    await expect(
+      page.getByText(/your email address is already verified/i),
+      "a verified user sees a confirmation instead",
+    ).toBeVisible();
   });
 
   test("re-sends the verification email and shows feedback when the button is clicked", async ({
@@ -88,6 +122,7 @@ test.describe("re-send verification email UI", () => {
     await waitPastTokenIssueSecond(firstToken!);
 
     await loginViaUi(page, user);
+    await page.goto("/verify-email");
     // Wait for hydration so the click is handled by React instead of
     // swallowed (the dev-mode race loginViaUi and dashboard.spec.ts
     // document).
@@ -99,7 +134,7 @@ test.describe("re-send verification email UI", () => {
     // readers announce it.
     await expect(
       page.getByRole("status").filter({ hasText: /verification email sent/i }),
-      "the dashboard should confirm that the email was sent",
+      "/verify-email should confirm that the email was sent",
     ).toBeVisible();
 
     // PR #108 review: the button stays disabled for a short cooldown after

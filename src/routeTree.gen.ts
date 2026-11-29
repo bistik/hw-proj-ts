@@ -17,6 +17,7 @@ import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up'
 import { Route as AuthenticatedCoursesRouteRouteImport } from './routes/_authenticated/courses/route'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedVerifyEmailRouteImport } from './routes/_authenticated/verify-email'
 import { Route as ApiForgotPasswordRouteImport } from './routes/api/forgot-password'
 import { Route as AuthenticatedAssignmentsIndexRouteImport } from './routes/_authenticated/assignments/index'
 import { Route as AuthenticatedAssignmentsNewRouteImport } from './routes/_authenticated/assignments/new'
@@ -80,6 +81,12 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVerifyEmailRoute =
+  AuthenticatedVerifyEmailRouteImport.update({
+    id: '/verify-email',
+    path: '/verify-email',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiForgotPasswordRoute = ApiForgotPasswordRouteImport.update({
   id: '/api/forgot-password',
   path: '/api/forgot-password',
@@ -231,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/verify-email': typeof AuthenticatedVerifyEmailRoute
   '/api/forgot-password': typeof ApiForgotPasswordRoute
   '/assignments/new': typeof AuthenticatedAssignmentsNewRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRouteWithChildren
@@ -261,6 +269,7 @@ export interface FileRoutesByTo {
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/verify-email': typeof AuthenticatedVerifyEmailRoute
   '/api/forgot-password': typeof ApiForgotPasswordRoute
   '/assignments/new': typeof AuthenticatedAssignmentsNewRoute
   '/courses/new': typeof AuthenticatedCoursesNewRoute
@@ -294,6 +303,7 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/verify-email': typeof AuthenticatedVerifyEmailRoute
   '/api/forgot-password': typeof ApiForgotPasswordRoute
   '/_authenticated/assignments/new': typeof AuthenticatedAssignmentsNewRoute
   '/_authenticated/courses/$courseId': typeof AuthenticatedCoursesCourseIdRouteWithChildren
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/sign-up'
     | '/dashboard'
+    | '/verify-email'
     | '/api/forgot-password'
     | '/assignments/new'
     | '/courses/$courseId'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/sign-up'
     | '/dashboard'
+    | '/verify-email'
     | '/api/forgot-password'
     | '/assignments/new'
     | '/courses/new'
@@ -389,6 +401,7 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/sign-up'
     | '/_authenticated/dashboard'
+    | '/_authenticated/verify-email'
     | '/api/forgot-password'
     | '/_authenticated/assignments/new'
     | '/_authenticated/courses/$courseId'
@@ -478,6 +491,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/verify-email': {
+      id: '/_authenticated/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof AuthenticatedVerifyEmailRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/forgot-password': {
@@ -712,6 +732,7 @@ const AuthenticatedCoursesRouteRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCoursesRouteRoute: typeof AuthenticatedCoursesRouteRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedVerifyEmailRoute: typeof AuthenticatedVerifyEmailRoute
   AuthenticatedAssignmentsNewRoute: typeof AuthenticatedAssignmentsNewRoute
   AuthenticatedAssignmentsIndexRoute: typeof AuthenticatedAssignmentsIndexRoute
   AuthenticatedAssignmentsAssignmentIdEditRoute: typeof AuthenticatedAssignmentsAssignmentIdEditRoute
@@ -729,6 +750,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCoursesRouteRoute: AuthenticatedCoursesRouteRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedVerifyEmailRoute: AuthenticatedVerifyEmailRoute,
   AuthenticatedAssignmentsNewRoute: AuthenticatedAssignmentsNewRoute,
   AuthenticatedAssignmentsIndexRoute: AuthenticatedAssignmentsIndexRoute,
   AuthenticatedAssignmentsAssignmentIdEditRoute:

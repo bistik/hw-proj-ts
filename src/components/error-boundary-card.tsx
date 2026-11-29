@@ -2,6 +2,7 @@ import {
   isEmailUnverified,
   isUnauthorized,
 } from "@/lib/errors";
+import { Link } from "@tanstack/react-router";
 
 export function ErrorBoundaryCard({ error }: { error: unknown }) {
   if (isUnauthorized(error)) {
@@ -22,6 +23,11 @@ export function ErrorBoundaryCard({ error }: { error: unknown }) {
           Your account email hasn&apos;t been verified yet. Please check your
           inbox for the verification link.
         </p>
+        {/* PR #108 review: the re-send entry point lives on its own page
+            (issue #59), so this message links there. */}
+        <Link to="/verify-email" className="btn btn-sm btn-outline mt-2">
+          Re-send verification email
+        </Link>
       </div>
     );
   }
