@@ -24,8 +24,11 @@ export function ErrorBoundaryCard({ error }: { error: unknown }) {
           inbox for the verification link.
         </p>
         {/* PR #108 review: the re-send entry point lives on its own page
-            (issue #59), so this message links there. */}
-        <Link to="/verify-email" className="btn btn-sm btn-outline mt-2">
+            (issue #59), so this message links there. Solid, not
+            btn-outline: the dracula theme gives btn-outline near-white
+            text, which is hard to read on the light alert-info
+            background. */}
+        <Link to="/verify-email" className="btn btn-sm mt-2">
           Re-send verification email
         </Link>
       </div>
