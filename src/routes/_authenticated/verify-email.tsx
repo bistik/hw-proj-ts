@@ -8,10 +8,13 @@ import { useEffect, useRef, useState } from "react";
 // with EMAIL_UNVERIFIED_MESSAGE, and that message links here.
 
 // Keep the button disabled for a short cooldown after a successful send.
-// One click consumes one slot of the server's per-address limit
-// (10 requests per 15 minutes, src/lib/email/rate-limit.ts). Rapid
-// repeated clicks would burn the bucket, and the next click would
-// answer 429 with a generic error.
+// One click consumes one slot of the shared per-IP limit (default 100
+// requests per 15 minutes, src/lib/email/rate-limit.ts). The per-address
+// limit does not apply to this endpoint: JSON_BODY_ADDRESS_PATHS in
+// src/routes/api/auth/$.ts lists only /api/auth/request-password-reset.
+// The per-IP bucket is shared with sign-up and password-reset, so rapid
+// clicks block those endpoints for every user behind the same IP. A click
+// after the bucket is full answers 429 with a generic error.
 const RESEND_COOLDOWN_MS = 60_000;
 
 export const Route = createFileRoute("/_authenticated/verify-email")({
@@ -38,8 +41,11 @@ function RouteComponent() {
   );
 
   // POST /api/auth/send-verification-email through better-auth's client.
-  // The server sends the email only when the address matches the session
-  // user and the address is not verified yet.
+  // better-auth checks the session-user match (EMAIL_MISMATCH) and the
+  // verified state (EMAIL_ALREADY_VERIFIED) only when the request carries
+  // a session cookie. Without a session, it looks up the address by email
+  // and sends the email when an unverified user exists. This page always
+  // passes the session user's address, so the UI flow stays correct.
   const handleResendVerification = async () => {
     setResendState("sending");
     try {

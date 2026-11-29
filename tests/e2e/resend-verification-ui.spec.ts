@@ -138,8 +138,9 @@ test.describe("re-send verification email UI", () => {
     ).toBeVisible();
 
     // PR #108 review: the button stays disabled for a short cooldown after
-    // "sent", so repeated clicks cannot burn the server's per-address
-    // rate-limit bucket (src/lib/email/rate-limit.ts).
+    // "sent", so repeated clicks cannot burn the shared per-IP rate-limit
+    // bucket (src/lib/email/rate-limit.ts). The per-address bucket does
+    // not apply to this endpoint (see src/routes/api/auth/$.ts).
     await expect(
       page.getByRole("button", { name: RESEND_BUTTON_NAME }),
       "the button should cool down right after a successful send",
