@@ -1,4 +1,5 @@
 import FormErrorAlert from "@/components/form-error-alert";
+import { authClient } from "@/lib/auth-client";
 import {
   acceptInvitation,
   declineInvitation,
@@ -38,6 +39,30 @@ function RouteComponent() {
   const router = useRouter();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  // Issue #59: the re-send verification email entry point. "idle" before
+  // the first click, "sending" while the request runs, then "sent" or
+  // "error" from the result.
+  const [resendState, setResendState] = useState<
+    "idle" | "sending" | "sent" | "error"
+  >("idle");
+
+  // POST /api/auth/send-verification-email through better-auth's client.
+  // The server sends the email only when the address matches the session
+  // user and the address is not verified yet.
+  const handleResendVerification = async () => {
+    setResendState("sending");
+    try {
+      const { error: resendError } = await authClient.sendVerificationEmail({
+        email: user.email,
+        callbackURL: "/dashboard",
+      });
+      if (resendError) throw resendError;
+      setResendState("sent");
+    } catch (err) {
+      console.error("Failed to re-send verification email", err);
+      setResendState("error");
+    }
+  };
 
   const handleAccept = async (courseId: number) => {
     setError(null);
@@ -79,6 +104,33 @@ function RouteComponent() {
         <div role="status" className="alert alert-success my-4">
           You registered successfully. Check your inbox and verify your email
           address.
+        </div>
+      )}
+
+      {/* Issue #59: every unverified user gets the re-send entry point,
+          also when the visit does not carry ?signUp=true (issue #60): a
+          user whose verification link expired logs in through the normal
+          form and lands here. */}
+      {!user.emailVerified && (
+        <div className="my-4">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            disabled={resendState === "sending"}
+            onClick={() => void handleResendVerification()}
+          >
+            Re-send verification email
+          </button>
+          {resendState === "sent" && (
+            <div role="status" className="alert alert-success mt-2">
+              Verification email sent. Check your inbox.
+            </div>
+          )}
+          {resendState === "error" && (
+            <div role="alert" className="alert alert-error mt-2">
+              Could not send the verification email. Please try again.
+            </div>
+          )}
         </div>
       )}
 
