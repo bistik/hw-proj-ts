@@ -4,12 +4,7 @@ import {
   declineInvitation,
 } from "@/server/enrollments/update-enrollment";
 import { getInvitations } from "@/server/enrollments/get-enrollment";
-import {
-  createFileRoute,
-  Link,
-  useNavigate,
-  useRouter,
-} from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
@@ -74,11 +69,18 @@ function RouteComponent() {
 
       {/* Issue #60: shown only on the visit right after the sign-up
           form redirects here. States both facts: the registration
-          succeeded, and the email address still needs verification. */}
+          succeeded, and the email address still needs verification.
+          PR #108 review: the re-send entry point lives on its own page
+          (issue #59), so this banner links there instead of carrying
+          the button itself. */}
       {signUp && (
         <div role="status" className="alert alert-success my-4">
           You registered successfully. Check your inbox and verify your email
-          address.
+          address. If the email did not arrive,{" "}
+          <Link to="/verify-email" className="link">
+            re-send the verification email
+          </Link>
+          .
         </div>
       )}
 
