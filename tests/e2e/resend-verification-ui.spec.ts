@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { loginViaUi, signUpViaApi } from "./helpers/auth";
+import { isMailpitAvailable, waitForMailpitMessage } from "./helpers/mailpit";
 import {
-  getMailpitMessage,
-  isMailpitAvailable,
-  waitForMailpitMessage,
-} from "./helpers/mailpit";
+  extractVerificationToken,
+  uniqueUser,
+  waitPastTokenIssueSecond,
+} from "./helpers/verification-email";
 import { TEST_USER } from "./test-user";
 
 // Issue #59: a UI entry point that re-sends the verification email. The
@@ -24,31 +25,14 @@ import { TEST_USER } from "./test-user";
 /** The entry point's accessible name. One regex, so every test asserts the same name. */
 const RESEND_BUTTON_NAME = /re-?send verification email/i;
 
-// A fresh user per run, so the mailbox for that address holds only the
-// emails this run produced and the tokens below are unambiguous. Mirrors
-// uniqueUser() in email-verification.spec.ts.
-function uniqueUser() {
-  const now = Date.now();
-  return {
+// A fresh user per run (helpers/verification-email.ts): the mailbox for
+// that address then holds only the emails this run produced.
+function uniqueResendUser() {
+  return uniqueUser({
     name: "Resend Verify User",
-    email: `resend-verify-${now}@example.test`,
+    emailPrefix: "resend-verify",
     password: "resend-verify-password-1234",
-  };
-}
-
-// better-auth's verification email carries a link to its verify-email
-// endpoint with a signed token, rendered as the action button's href
-// (src/lib/email/templates/layout.ts) and repeated in the plain text body.
-// Same patterns as email-verification.spec.ts.
-const VERIFY_URL_PATTERN = /(https?:\/\/[^\s"'<>]+verify-email\?[^"'<>\s]+)/;
-const TOKEN_PATTERN = /verify-email\?token=([^&\s"'<>]+)/;
-
-/** Returns the verification link inside a Mailpit message, or null. */
-async function extractVerificationUrl(messageId: string): Promise<string | null> {
-  const message = await getMailpitMessage(messageId);
-  if (!message) return null;
-  const body = `${message.HTML ?? ""}\n${message.Text ?? ""}`;
-  return body.match(VERIFY_URL_PATTERN)?.[1] ?? null;
+  });
 }
 
 test.describe("re-send verification email UI", () => {
@@ -57,7 +41,7 @@ test.describe("re-send verification email UI", () => {
   }) => {
     // signUpViaApi leaves the email_verified flag alone, so this user is
     // unverified — the exact user the issue describes.
-    const user = uniqueUser();
+    const user = uniqueResendUser();
     await signUpViaApi(user);
 
     // The normal login path: no ?signUp=true. A user whose verification
@@ -87,7 +71,7 @@ test.describe("re-send verification email UI", () => {
   }) => {
     test.skip(!(await isMailpitAvailable()), "Mailpit is not reachable, skipping");
 
-    const user = uniqueUser();
+    const user = uniqueResendUser();
     await signUpViaApi(user);
 
     // The sign-up itself sends the first verification email.
@@ -95,22 +79,13 @@ test.describe("re-send verification email UI", () => {
       /verif/i.test(message.Subject ?? ""),
     );
     expect(first, "the initial verification email").toBeTruthy();
-    const firstToken = (await extractVerificationUrl(first!.ID))?.match(
-      TOKEN_PATTERN,
-    )?.[1];
+    const firstToken = await extractVerificationToken(first!.ID);
     expect(firstToken, "the first link carries a signed token").toBeTruthy();
 
-    // The token is a JWT whose payload carries only the email and iat/exp at
-    // second granularity, so two tokens issued within the same second are
-    // byte-identical. Wait past the first token's issue second so the
-    // re-send is guaranteed to produce a token that differs from the first.
-    // Same trick as email-verification.spec.ts.
-    function decodeJwtPayload(token: string): { iat: number; exp: number } {
-      return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
-    }
-    const firstIat = decodeJwtPayload(firstToken!).iat;
-    const waitMs = (firstIat + 1) * 1000 - Date.now() + 50;
-    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+    // Two tokens issued within the same second are byte-identical, so wait
+    // past the first token's issue second before the re-send
+    // (helpers/verification-email.ts).
+    await waitPastTokenIssueSecond(firstToken!);
 
     await loginViaUi(page, user);
     // Wait for hydration so the click is handled by React instead of
@@ -136,9 +111,7 @@ test.describe("re-send verification email UI", () => {
       second,
       `re-sent verification email to ${user.email} should appear in Mailpit`,
     ).toBeTruthy();
-    const secondToken = (await extractVerificationUrl(second!.ID))?.match(
-      TOKEN_PATTERN,
-    )?.[1];
+    const secondToken = await extractVerificationToken(second!.ID);
     expect(secondToken, "the re-sent link carries a signed token").toBeTruthy();
     expect(secondToken).not.toBe(firstToken);
   });
