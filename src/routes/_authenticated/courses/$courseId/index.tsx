@@ -38,12 +38,17 @@ import z from "zod";
 // Tab values come from courseDetailTabValues (single source of truth in
 // src/components/course-detail-tabs-pending.tsx) so the two lists cannot drift.
 const tabSchema = z.enum(courseDetailTabValues);
-const courseDetailSearchSchema = z.object({ tab: tabSchema.optional() });
+// Issue #110: "user" filters the submissions tab to one assignee. It
+// stays optional so every other tab ignores it.
+const courseDetailSearchSchema = z.object({
+  tab: tabSchema.optional(),
+  user: z.string().optional(),
+});
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/")({
   validateSearch: (search: Record<string, unknown>) =>
     courseDetailSearchSchema.catch({}).parse(search),
-  loaderDeps: ({ search: { tab } }) => ({ tab }),
+  loaderDeps: ({ search: { tab, user } }) => ({ tab, user }),
   loader: {
     // 'blocking' so revisiting an already-cached tab waits for the loader
     // (and shows the pending skeleton) instead of revalidating in background
@@ -84,8 +89,10 @@ export const Route = createFileRoute("/_authenticated/courses/$courseId/")({
         case "submissions":
           return {
             course,
+            // Issue #110: the user search param filters the read to one
+            // assignee; without it the read stays unfiltered.
             submissions: await getSubmissionsByCourse({
-              data: { courseId },
+              data: { courseId, userId: deps.user },
             }),
           };
         default:
@@ -538,7 +545,17 @@ function CourseDetailComponent() {
                 }}
                 cardDescription={
                   <>
-                    {submission.assigneeName} {submission.assigneeEmail}
+                    {/* Issue #110: the assignee name links to the
+                        submissions tab filtered to that user. */}
+                    <Link
+                      className="link"
+                      to="/courses/$courseId"
+                      params={{ courseId }}
+                      search={{ tab: "submissions", user: submission.assigneeId }}
+                    >
+                      {submission.assigneeName}
+                    </Link>{" "}
+                    {submission.assigneeEmail}
                     <span
                       className={`badge ml-2 ${
                         submission.submittedAt

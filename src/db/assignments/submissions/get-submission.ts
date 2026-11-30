@@ -9,13 +9,24 @@ import {
 } from "@/db/schema";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 
-export async function dbGetSubmissionsByCourse(courseId: number) {
+/**
+ * Reads the submissions of one course, newest first. The optional
+ * assigneeId filters the read to one user's submissions (issue #110);
+ * without it every submission of the course comes back. Every row
+ * carries assigneeId, so the submissions card can build its
+ * ?tab=submissions&user=<id> filter link.
+ */
+export async function dbGetSubmissionsByCourse(
+  courseId: number,
+  assigneeId?: string,
+) {
   return (
     db
       .select({
         id: assignmentSubmissionsTable.id,
         assignmentId: assignmentsTable.id,
         assignmentTitle: assignmentsTable.title,
+        assigneeId: assignmentSubmissionsTable.assigneeId,
         assigneeName: users.name,
         assigneeEmail: users.email,
         startedAt: assignmentSubmissionsTable.startedAt,
@@ -27,7 +38,14 @@ export async function dbGetSubmissionsByCourse(courseId: number) {
         eq(assignmentSubmissionsTable.assignmentId, assignmentsTable.id),
       )
       .innerJoin(users, eq(assignmentSubmissionsTable.assigneeId, users.id))
-      .where(eq(assignmentsTable.courseId, courseId))
+      .where(
+        assigneeId === undefined
+          ? eq(assignmentsTable.courseId, courseId)
+          : and(
+              eq(assignmentsTable.courseId, courseId),
+              eq(assignmentSubmissionsTable.assigneeId, assigneeId),
+            ),
+      )
       // Newest submissions first; id breaks ties between identical timestamps.
       .orderBy(
         desc(assignmentSubmissionsTable.startedAt),
