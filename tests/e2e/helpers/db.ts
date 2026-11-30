@@ -380,6 +380,25 @@ export async function seedSubmissionAnswer(
 }
 
 /**
+ * Reads the id of the user row with the given email, so tests can build
+ * URLs that address a user directly (issue #110: the submissions tab
+ * user filter, ?tab=submissions&user=<id>). Throws when the row is
+ * missing, because that is always a test bug (a wrong email), not the
+ * behaviour under test.
+ */
+export async function getUserIdByEmail(email: string): Promise<string> {
+  const result = await client.execute({
+    sql: "SELECT id FROM users WHERE email = ?",
+    args: [email],
+  });
+  const id = result.rows[0]?.id;
+  if (id === undefined) {
+    throw new Error(`[e2e] no user found for email ${email}`);
+  }
+  return String(id);
+}
+
+/**
  * Reads the id of the lesson row with the given title in a course, so tests
  * can address the lesson created through the create lesson form (its id is
  * never shown in the UI; the student lesson page lives at /student/lessons/

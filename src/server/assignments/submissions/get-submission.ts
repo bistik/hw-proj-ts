@@ -9,15 +9,24 @@ import { courseByIdSchema } from "@/schemas/course-schema";
 import { createServerFn } from "@tanstack/react-start";
 import z from "zod";
 
+// Issue #110: the submissions read accepts an optional user filter, so
+// the author can list only one student's submissions. users.id is
+// text, so the filter is a string.
+const getSubmissionsByCourseSchema = courseByIdSchema.extend({
+  userId: z.string().optional(),
+});
+
 export const getSubmissionsByCourse = createServerFn({
   method: "GET",
 })
-  .validator(courseByIdSchema)
+  .validator(getSubmissionsByCourseSchema)
   .middleware([authMiddleware])
   .handler(async ({ data, context }) => {
     try {
       await requireUserOwnsCourse(data.courseId, context.user.id);
-      return await dbGetSubmissionsByCourse(data.courseId);
+      // The second argument is explicit even without a filter, so the
+      // filtered and unfiltered call shapes cannot drift.
+      return await dbGetSubmissionsByCourse(data.courseId, data.userId);
     } catch (err) {
       console.error(`Error fetching submissions of course ${data.courseId}`, err);
       throw new Error("Error in fetching submissions", { cause: err });
