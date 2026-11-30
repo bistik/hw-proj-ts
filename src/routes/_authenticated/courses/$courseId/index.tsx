@@ -39,10 +39,13 @@ import z from "zod";
 // src/components/course-detail-tabs-pending.tsx) so the two lists cannot drift.
 const tabSchema = z.enum(courseDetailTabValues);
 // Issue #110: "user" filters the submissions tab to one assignee. It
-// stays optional so every other tab ignores it.
+// stays optional so every other tab ignores it. A hand-written URL can
+// carry an empty value (?tab=submissions&user=). min(1) rejects it, and
+// the per-field catch turns it into undefined, so an empty value means
+// "no filter" and the tab param survives (review of PR #111).
 const courseDetailSearchSchema = z.object({
   tab: tabSchema.optional(),
-  user: z.string().optional(),
+  user: z.string().min(1).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authenticated/courses/$courseId/")({
@@ -150,7 +153,7 @@ function CourseDetailComponent() {
     "submissions" in loaderData ? loaderData.submissions : undefined;
   const items = "items" in loaderData ? loaderData.items : undefined;
   const { courseId } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, user } = Route.useSearch();
   const router = useRouter();
   const navigate = courseRouteApi.useNavigate();
 
@@ -529,6 +532,24 @@ function CourseDetailComponent() {
         onChange={() => handleTabChange("submissions")}
       />
       <div className="tab-content border-0 bg-base-100 p-10 min-h-96">
+        {/* Issue #110, review of PR #111: while a filter is active, the
+            tab says so and offers a way back to the full list. The
+            "Submissions" radio input is already checked, so it cannot
+            fire a change event for this. The bar renders from the URL
+            alone, so it shows before the loader data arrives. */}
+        {user !== undefined && (
+          <p className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="badge badge-neutral">Filtered to one student</span>
+            <Link
+              className="btn btn-link btn-sm px-0"
+              to="/courses/$courseId"
+              params={{ courseId }}
+              search={{ tab: "submissions" }}
+            >
+              Clear filter
+            </Link>
+          </p>
+        )}
         {!submissions ? (
           <TabPanelSkeleton />
         ) : submissions.length > 0 ? (
@@ -577,7 +598,14 @@ function CourseDetailComponent() {
             ))}
           </div>
         ) : (
-          <h3>No submissions yet</h3>
+          <h3>
+            {/* Issue #110, review of PR #111: a filter with no matches
+                gets its own message, because the course may hold other
+                users' submissions. */}
+            {user === undefined
+              ? "No submissions yet"
+              : "No submissions for this student"}
+          </h3>
         )}
       </div>
     </div>
