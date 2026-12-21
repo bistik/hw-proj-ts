@@ -285,6 +285,26 @@ test.describe("student assignment question page", () => {
     ).toBe(false);
   });
 
+  test("HTML entities in the question text render as characters", async ({
+    page,
+  }) => {
+    const { courseId, assignmentId, questionIds } =
+      await createAssignmentWithQuestionsOwnedByOtherUser(page, [
+        "1150 &divide; 75 = ?",
+      ]);
+    await seedSubmission(assignmentId, TEST_USER.email);
+    await seedEnrollment(TEST_USER.email, courseId);
+    await loginViaUi(page, TEST_USER);
+    await page.goto(
+      `/student/assignments/${assignmentId}/questions/${questionIds[0]}`,
+    );
+
+    await expect(
+      page.getByRole("heading", { name: "1150 ÷ 75 = ?" }),
+    ).toBeVisible();
+    await expect(page.getByText("&divide;")).toHaveCount(0);
+  });
+
   test("a student with an in-progress submission sees the answer form", async ({
     page,
   }) => {
