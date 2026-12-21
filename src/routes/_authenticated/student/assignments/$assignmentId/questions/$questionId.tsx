@@ -14,6 +14,7 @@ import {
   getStudentQuestion,
 } from "@/server/questions/get-questions";
 import { useForm } from "@tanstack/react-form";
+import { decodeHTML } from "entities";
 import {
   createFileRoute,
   Link,
@@ -254,7 +255,9 @@ function SubmitAnswerComponent() {
       <div className="flex w-full items-center justify-center">
         {isSubmitted ? (
           <div className="mt-4 w-full max-w-md space-y-4">
-            <h3 className="text-3xl">{question.questionText}</h3>
+            <h3 className="text-3xl">
+              {decodeHTML(question.questionText)}
+            </h3>
             <p>
               {currentAnswer
                 ? `Your answer: ${currentAnswer.answer}`
@@ -287,7 +290,9 @@ function SubmitAnswerComponent() {
             }}
           >
             <div className="mt-4">
-              <h3 className="text-3xl">{question.questionText}</h3>
+              <h3 className="text-3xl">
+                {decodeHTML(question.questionText)}
+              </h3>
             </div>
             <form.Subscribe selector={(s) => s.errors}>
               {(errors) => {
