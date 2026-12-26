@@ -125,14 +125,29 @@ function validateQuestionPayload(
     });
   }
 
-  data.options.forEach((option, index) => {
-    if (option.optionText.trim().length === 0) {
+  // PR #115 review: the form reads errors for the "options" field, so
+  // each option issue uses the ["options"] path to stay visible.
+  // Duplicate trimmed texts are rejected because the answer stores the
+  // option text, not an option id: two equal options would grade both.
+  const seenOptionTexts = new Set<string>();
+  data.options.forEach((option) => {
+    const optionText = option.optionText.trim();
+    if (optionText.length === 0) {
       ctx.addIssue({
         code: "custom",
-        path: ["options", index, "optionText"],
+        path: ["options"],
         message: "Option text is required",
       });
+      return;
     }
+    if (seenOptionTexts.has(optionText)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "Option texts must be unique",
+      });
+    }
+    seenOptionTexts.add(optionText);
   });
 
   const correctCount = data.options.filter((option) => option.isCorrect).length;

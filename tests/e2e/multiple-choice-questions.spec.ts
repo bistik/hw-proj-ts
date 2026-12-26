@@ -235,6 +235,44 @@ test.describe("multiple-choice questions (issue #114)", () => {
     ]);
   });
 
+  test("the add form shows option errors for empty and duplicate options", async ({
+    page,
+  }) => {
+    const { assignmentId } = await seedAuthorCourseWithAssignment(page);
+    await loginViaUi(page);
+    await openAddQuestionTab(page, assignmentId);
+
+    const questionType = fieldWithLegend(page, "Question type").locator(
+      "select",
+    );
+    await questionType.selectOption({ label: "Multiple choice" });
+    await fieldWithLegend(page, "Question")
+      .locator("textarea")
+      .fill("1 + 1 = ?");
+
+    // Both option texts start empty. Mark Option 2 correct and submit:
+    // the empty-option error must show under the options field and the
+    // form must not create a question (review of PR #115).
+    await page
+      .getByRole("radio", { name: "Option 2 is correct", exact: true })
+      .check();
+    await page.getByRole("button", { name: "Add question" }).click();
+    await expect(page.getByText("Option text is required")).toBeVisible();
+    await expect(page).toHaveURL(
+      new RegExp(`/assignments/${assignmentId}(\\?|$)`),
+    );
+
+    // Duplicate option texts are rejected too, so the answer text cannot
+    // identify two options and grade the wrong one (review of PR #115).
+    await page.getByLabel("Option 1", { exact: true }).fill("Same");
+    await page.getByLabel("Option 2", { exact: true }).fill("  Same  ");
+    await page.getByRole("button", { name: "Add question" }).click();
+    await expect(page.getByText("Option texts must be unique")).toBeVisible();
+    await expect(page).toHaveURL(
+      new RegExp(`/assignments/${assignmentId}(\\?|$)`),
+    );
+  });
+
   test("the student selects options, submits them, and auto-check grades correct and incorrect choices", async ({
     page,
   }) => {
@@ -439,10 +477,14 @@ test.describe("multiple-choice questions (issue #114)", () => {
 
     const card = page.locator(".card").filter({ hasText: questionText });
     await expect(card).toBeVisible();
-    const studentAnswerLine = card.getByText(/Student answer:/);
+    const studentAnswerLine = card
+      .locator("p")
+      .filter({ hasText: /^Student answer:/ });
     await expect(studentAnswerLine).toBeVisible();
     await expect(studentAnswerLine).toContainText("One");
-    const correctAnswerLine = card.getByText(/Correct answer:/);
+    const correctAnswerLine = card
+      .locator("p")
+      .filter({ hasText: /^Correct answer:/ });
     await expect(correctAnswerLine).toBeVisible();
     await expect(correctAnswerLine).toContainText("Two");
   });

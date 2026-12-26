@@ -104,6 +104,44 @@ describe("questionFormSchema multiple choice (issue #114)", () => {
     expect(result.success).toBe(false);
   });
 
+  it("reports an empty option error on the options field", () => {
+    const result = questionFormSchema.safeParse({
+      ...multipleChoicePayload,
+      options: [
+        { optionText: "   ", isCorrect: false },
+        { optionText: "2", isCorrect: true },
+      ],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["options"],
+          message: "Option text is required",
+        }),
+      );
+    }
+  });
+
+  it("rejects duplicate option texts after trimming", () => {
+    const result = questionFormSchema.safeParse({
+      ...multipleChoicePayload,
+      options: [
+        { optionText: "Yes", isCorrect: true },
+        { optionText: "  Yes  ", isCorrect: false },
+      ],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["options"],
+          message: "Option texts must be unique",
+        }),
+      );
+    }
+  });
+
   it("rejects a missing options list for multiple choice", () => {
     const result = questionFormSchema.safeParse({
       questionType: "multiple_choice",
@@ -155,6 +193,17 @@ describe("questionUpdateFormSchema multiple choice (issue #114)", () => {
       options: [
         { optionText: "1", isCorrect: true },
         { optionText: "2", isCorrect: true },
+      ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects duplicate option texts on update", () => {
+    const result = questionUpdateFormSchema.safeParse({
+      ...multipleChoiceUpdate,
+      options: [
+        { optionText: "1", isCorrect: true },
+        { optionText: " 1 ", isCorrect: false },
       ],
     });
     expect(result.success).toBe(false);
