@@ -23,7 +23,30 @@ const LLM_TIMEOUT_MS = 30_000;
 // The model answers with JSON in this shape (see buildQuestionPrompt).
 // An empty questionText or answer makes the item unusable, so both must
 // be non-empty strings.
-const llmQuestionsSchema = z.object({
+const llmQuestionOptionSchema = z.object({
+  optionText: z.string().trim().min(1),
+  isCorrect: z.boolean(),
+});
+
+const llmMultipleChoiceQuestionSchema = z
+  .object({
+    questionText: z.string().min(1),
+    options: z.array(llmQuestionOptionSchema).min(2),
+  })
+  .superRefine((question, ctx) => {
+    const correctCount = question.options.filter(
+      (option) => option.isCorrect,
+    ).length;
+    if (correctCount !== 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "A multiple-choice question needs exactly one correct option",
+      });
+    }
+  });
+
+const llmFreeTextQuestionsSchema = z.object({
   questions: z
     .array(
       z.object({
@@ -34,7 +57,16 @@ const llmQuestionsSchema = z.object({
     .min(1),
 });
 
-export type LlmQuestion = z.infer<typeof llmQuestionsSchema>["questions"][number];
+// Issue #116: a multiple-choice answer has ordered options and no answer
+// field. Every question has at least two options and exactly one correct
+// option.
+const llmMultipleChoiceQuestionsSchema = z.object({
+  questions: z.array(llmMultipleChoiceQuestionSchema).min(1),
+});
+
+export type LlmQuestion =
+  | z.infer<typeof llmFreeTextQuestionsSchema>["questions"][number]
+  | z.infer<typeof llmMultipleChoiceQuestionsSchema>["questions"][number];
 
 /**
  * Removes a markdown code fence that a model may wrap its JSON in.
@@ -80,7 +112,11 @@ function extractQuestionsJson(content: string): unknown {
  */
 export async function generateQuestionsWithLlm(
   messages: ChatMessage[],
-  options: { session: string; count: number },
+  options: {
+    session: string;
+    count: number;
+    questionType?: "free_text" | "multiple_choice";
+  },
 ): Promise<LlmQuestion[]> {
   const apiKey = process.env.OPENCODE_API_KEY;
   if (!apiKey) {
@@ -113,14 +149,19 @@ export async function generateQuestionsWithLlm(
   });
   const content = completion.choices[0]?.message?.content ?? "";
 
-  const parsed = llmQuestionsSchema.safeParse(extractQuestionsJson(content));
+  const parsedJson = extractQuestionsJson(content);
+  const schema =
+    options.questionType === "multiple_choice"
+      ? llmMultipleChoiceQuestionsSchema
+      : llmFreeTextQuestionsSchema;
+  const parsed = schema.safeParse(parsedJson);
   if (!parsed.success) {
     throw new Error("Could not parse the generated questions.");
   }
   // PR #80 review: never return more questions than requested. Fewer
   // pass through, so a silent overshoot cannot reach the database.
   const questions = parsed.data.questions;
-  return questions.length > options.count
+  return (questions.length > options.count
     ? questions.slice(0, options.count)
-    : questions;
+    : questions) as LlmQuestion[];
 }

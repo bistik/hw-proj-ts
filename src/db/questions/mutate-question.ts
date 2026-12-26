@@ -81,30 +81,66 @@ export async function dbCreateQuestion(data: {
  * positions start after the highest existing position of the assignment,
  * then increase by one in input order. A failure rolls back the whole
  * insert, so the assignment never keeps a partial list of questions.
+ *
+ * Issue #116: an item may ask for a multiple-choice question. The
+ * question type defaults to free_text. A multiple-choice item stores its
+ * type, its ordered options, and the single correct option's text as the
+ * answer.
  */
 export async function dbCreateQuestions(data: {
   assignmentId: number;
   questions: {
     questionText: string;
-    answer: string;
+    answer?: string;
+    questionType?: QuestionType;
+    options?: QuestionOptionInput[];
   }[];
 }) {
+  const prepared = data.questions.map((question) => {
+    const questionType = question.questionType ?? "free_text";
+    const options = question.options ?? [];
+    const answer =
+      questionType === "multiple_choice"
+        ? correctOptionText(options)
+        : (question.answer ?? "");
+    return {
+      questionText: question.questionText,
+      questionType,
+      answer,
+      options,
+    };
+  });
+
   return db.transaction(async (tx) => {
     const [{ maxPosition }] = await tx
       .select({ maxPosition: max(questionsTable.position) })
       .from(questionsTable)
       .where(eq(questionsTable.assignmentId, data.assignmentId));
 
-    return tx
+    const created = await tx
       .insert(questionsTable)
       .values(
-        data.questions.map((question, index) => ({
-          ...question,
+        prepared.map((question, index) => ({
+          questionText: question.questionText,
+          answer: question.answer,
+          questionType: question.questionType,
           assignmentId: data.assignmentId,
           position: (maxPosition ?? -1) + 1 + index,
         })),
       )
       .returning({ questionId: questionsTable.id });
+
+    for (const [index, question] of prepared.entries()) {
+      if (question.questionType === "multiple_choice") {
+        await insertQuestionOptions(
+          tx,
+          created[index]!.questionId,
+          question.options,
+        );
+      }
+    }
+
+    return created;
   });
 }
 

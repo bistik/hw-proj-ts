@@ -1,6 +1,7 @@
 import { SubmitButton } from "@/components/submit-button";
 import {
   aiQuestionsFormSchema,
+  aiQuestionsFormValidator,
   freeTextAnswerSchema,
   questionFormSchema,
 } from "@/schemas/course-schema";
@@ -253,9 +254,10 @@ function AssignmentDetailComponent() {
       assignmentId: assignment.id,
       count: 1,
       filter: "",
+      questionType: "free_text",
     },
     validators: {
-      onSubmit: aiQuestionsFormSchema,
+      onSubmit: aiQuestionsFormValidator,
     },
     onSubmit: handleGenerateSubmit,
   });
@@ -463,6 +465,33 @@ function AssignmentDetailComponent() {
                     ) : null
                   }
                 </aiForm.Subscribe>
+                <aiForm.Field name="questionType">
+                  {(field) => (
+                    <fieldset className="fieldset">
+                      <legend className="fieldset-legend">
+                        Question type
+                      </legend>
+                      <select
+                        className="select"
+                        name={field.name}
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) =>
+                          field.handleChange(
+                            e.target.value as
+                              | "free_text"
+                              | "multiple_choice",
+                          )
+                        }
+                      >
+                        <option value="free_text">Free text</option>
+                        <option value="multiple_choice">
+                          Multiple choice
+                        </option>
+                      </select>
+                    </fieldset>
+                  )}
+                </aiForm.Field>
                 <aiForm.Field name="count">
                   {(field) => (
                     <fieldset className="fieldset">
