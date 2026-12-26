@@ -216,3 +216,110 @@ describe("generateQuestionsWithLlm (issue #79)", () => {
     expect(capturedRequests).toHaveLength(1);
   });
 });
+
+// Issue #116, test-driven development red phase: the LLM parser accepts
+// multiple-choice questions when the request asks for them. The contract:
+// - A multiple-choice response holds questionText and an ordered options
+//   array.
+// - Each option has a non-empty optionText and an isCorrect flag.
+// - A question has at least two options and exactly one correct option.
+// - A free-text answer shape is not a valid multiple-choice answer.
+// - A parse failure keeps the current clear error message.
+describe("generateQuestionsWithLlm multiple choice (issue #116)", () => {
+  const multipleChoiceOptions = { questionType: "multiple_choice" } as const;
+  const multipleChoiceQuestions = [
+    {
+      questionText: "1 + 1 = ?",
+      options: [
+        { optionText: "One", isCorrect: false },
+        { optionText: "Two", isCorrect: true },
+        { optionText: "Three", isCorrect: false },
+      ],
+    },
+    {
+      questionText: "2 + 2 = ?",
+      options: [
+        { optionText: "Four", isCorrect: true },
+        { optionText: "Five", isCorrect: false },
+      ],
+    },
+  ];
+
+  function rejectMultipleChoice(content: unknown) {
+    respondContent = JSON.stringify(content);
+    return expect(
+      generateQuestionsWithLlm(messages, {
+        ...defaultOptions,
+        ...multipleChoiceOptions,
+      }),
+    ).rejects.toThrow("Could not parse the generated questions.");
+  }
+
+  it("parses multiple-choice questions and keeps the option order", async () => {
+    respondContent = JSON.stringify({ questions: multipleChoiceQuestions });
+
+    const questions = await generateQuestionsWithLlm(messages, {
+      ...defaultOptions,
+      ...multipleChoiceOptions,
+    });
+
+    expect(questions).toEqual(multipleChoiceQuestions);
+  });
+
+  it("rejects a multiple-choice question with fewer than two options", async () => {
+    await rejectMultipleChoice({
+      questions: [
+        {
+          questionText: "1 + 1 = ?",
+          options: [{ optionText: "Two", isCorrect: true }],
+        },
+      ],
+    });
+  });
+
+  it("rejects a multiple-choice question with no correct option", async () => {
+    await rejectMultipleChoice({
+      questions: [
+        {
+          questionText: "1 + 1 = ?",
+          options: [
+            { optionText: "One", isCorrect: false },
+            { optionText: "Two", isCorrect: false },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("rejects a multiple-choice question with more than one correct option", async () => {
+    await rejectMultipleChoice({
+      questions: [
+        {
+          questionText: "1 + 1 = ?",
+          options: [
+            { optionText: "One", isCorrect: true },
+            { optionText: "Two", isCorrect: true },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("rejects a multiple-choice question with an empty option text", async () => {
+    await rejectMultipleChoice({
+      questions: [
+        {
+          questionText: "1 + 1 = ?",
+          options: [
+            { optionText: "   ", isCorrect: false },
+            { optionText: "Two", isCorrect: true },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("rejects a free-text answer shape when multiple choice is requested", async () => {
+    await rejectMultipleChoice({ questions: parsedQuestions });
+  });
+});

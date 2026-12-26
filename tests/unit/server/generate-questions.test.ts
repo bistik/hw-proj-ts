@@ -119,18 +119,24 @@ describe("generateQuestions (issue #79)", () => {
     expect(dbGetAssignmentMock).toHaveBeenCalledWith(7);
     expect(requireUserOwnsCourseMock).toHaveBeenCalledWith(10, "user-1");
     // The prompt example comes from the assignment row, so a client
-    // cannot point the model at another assignment's example.
+    // cannot point the model at another assignment's example. The
+    // default payload asks for free-text questions.
     expect(buildQuestionPromptMock).toHaveBeenCalledWith({
       example: assignment.example,
       filter: payload.filter,
       count: payload.count,
+      questionType: "free_text",
     });
     expect(generateQuestionsWithLlmMock).toHaveBeenCalledTimes(1);
     expect(generateQuestionsWithLlmMock).toHaveBeenCalledWith(
       promptMessages,
       // PR #80 review: the count travels to the LLM fn, so the parsed
       // list is capped at what the author asked for.
-      { session: "hw-proj-ts-assignment-7", count: payload.count },
+      {
+        session: "hw-proj-ts-assignment-7",
+        count: payload.count,
+        questionType: "free_text",
+      },
     );
     // PR #80 follow-up: the insert goes straight to the db helper, not
     // through another server fn, so the guards above run only once.
@@ -139,7 +145,10 @@ describe("generateQuestions (issue #79)", () => {
     expect(dbCreateQuestionsMock).toHaveBeenCalledTimes(1);
     expect(dbCreateQuestionsMock).toHaveBeenCalledWith({
       assignmentId: 7,
-      questions: llmQuestions,
+      questions: llmQuestions.map((question) => ({
+        ...question,
+        questionType: "free_text",
+      })),
     });
   });
 
@@ -250,6 +259,86 @@ describe("generateQuestions (issue #79)", () => {
       ...payload,
       filter: "a".repeat(301),
     });
+    expect(response.error).toBeDefined();
+    expect(dbGetAssignmentMock).not.toHaveBeenCalled();
+    expect(buildQuestionPromptMock).not.toHaveBeenCalled();
+    expect(generateQuestionsWithLlmMock).not.toHaveBeenCalled();
+    expect(dbCreateQuestionsMock).not.toHaveBeenCalled();
+  });
+});
+
+// Issue #116, test-driven development red phase: the generate server fn
+// carries the selected question type to the prompt, the LLM, and the
+// insert. The contract:
+// - The payload accepts questionType "multiple_choice".
+// - The prompt and LLM call receive the selected type.
+// - The insert receives the multiple-choice questions with their type.
+// - An unknown type is rejected before any database or LLM work.
+describe("generateQuestions multiple choice (issue #116)", () => {
+  const multipleChoicePayload = {
+    ...payload,
+    questionType: "multiple_choice",
+  };
+  const multipleChoiceQuestions = [
+    {
+      questionText: "1 + 1 = ?",
+      options: [
+        { optionText: "One", isCorrect: false },
+        { optionText: "Two", isCorrect: true },
+      ],
+    },
+    {
+      questionText: "2 + 2 = ?",
+      options: [
+        { optionText: "Four", isCorrect: true },
+        { optionText: "Five", isCorrect: false },
+      ],
+    },
+  ];
+
+  it("requests and inserts multiple-choice questions", async () => {
+    generateQuestionsWithLlmMock.mockResolvedValueOnce(
+      multipleChoiceQuestions,
+    );
+    const fn = await loadServerFnStub(
+      "@/server/questions/generate-questions.ts",
+      "generateQuestions",
+    );
+
+    const response = await executeServerFn(fn, multipleChoicePayload);
+
+    expect(response.result).toEqual([{ questionId: 11 }, { questionId: 12 }]);
+    expect(buildQuestionPromptMock).toHaveBeenCalledWith({
+      example: assignment.example,
+      filter: multipleChoicePayload.filter,
+      count: multipleChoicePayload.count,
+      questionType: "multiple_choice",
+    });
+    expect(generateQuestionsWithLlmMock).toHaveBeenCalledWith(promptMessages, {
+      session: "hw-proj-ts-assignment-7",
+      count: multipleChoicePayload.count,
+      questionType: "multiple_choice",
+    });
+    expect(dbCreateQuestionsMock).toHaveBeenCalledWith({
+      assignmentId: 7,
+      questions: multipleChoiceQuestions.map((question) => ({
+        ...question,
+        questionType: "multiple_choice",
+      })),
+    });
+  });
+
+  it("rejects an unknown question type before any work", async () => {
+    const fn = await loadServerFnStub(
+      "@/server/questions/generate-questions.ts",
+      "generateQuestions",
+    );
+
+    const response = await executeServerFn(fn, {
+      ...payload,
+      questionType: "true_false",
+    });
+
     expect(response.error).toBeDefined();
     expect(dbGetAssignmentMock).not.toHaveBeenCalled();
     expect(buildQuestionPromptMock).not.toHaveBeenCalled();
