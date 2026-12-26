@@ -45,15 +45,9 @@ export default function AnswerCard({
           {questionText}
         </p>
         {studentAnswer !== null && (
-          <p>
-            <span className="font-bold">Student answer: </span>
-            {studentAnswer}
-          </p>
+          <p>Student answer: {studentAnswer}</p>
         )}
-        <p>
-          <span className="font-bold">Correct answer: </span>
-          {correctAnswer}
-        </p>
+        <p>Correct answer: {correctAnswer}</p>
         {gradable && studentAnswer !== null && (
           <div className="card-actions justify-end">
             {/* Issue #93: both buttons disable while the grade server fn

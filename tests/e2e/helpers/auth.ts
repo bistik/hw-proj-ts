@@ -129,6 +129,11 @@ export async function expectRedirectedToLogin(page: Page, from: string) {
  * and asserts the logout redirect to /login.
  */
 export async function logoutViaUi(page: Page) {
+  // Some specs call this before signing in, when the page is still blank
+  // or already on the login screen. There is no session to clear yet.
+  if (page.url() === "about:blank" || /\/login(?:$|[?#])/.test(page.url())) {
+    return;
+  }
   await page.getByRole("button", { name: "Navbar" }).click();
   await page.getByRole("link", { name: "Logout" }).click();
   await expect(page).toHaveURL(/\/login/);

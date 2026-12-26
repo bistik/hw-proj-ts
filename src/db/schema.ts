@@ -129,6 +129,9 @@ export const courseItemsTable = sqliteTable(
   ],
 );
 
+export const questionTypes = ["free_text", "multiple_choice"] as const;
+export type QuestionType = (typeof questionTypes)[number];
+
 export const questionsTable = sqliteTable(
   "questions",
   {
@@ -138,6 +141,11 @@ export const questionsTable = sqliteTable(
       onDelete: "cascade",
     }),
     answer: text().notNull(),
+    // Issue #114: questions default to free text so every existing row
+    // and every free-text insert keeps its current behavior.
+    questionType: text("question_type", { enum: questionTypes })
+      .notNull()
+      .default("free_text"),
     position: int().notNull(),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
@@ -151,6 +159,35 @@ export const questionsTable = sqliteTable(
       table.assignmentId,
       table.position,
     ),
+  ],
+);
+
+// Issue #114: the ordered choices of a multiple-choice question. The
+// question row stores the correct option's text in `answer`, so the
+// existing review and display code can show it.
+export const questionOptionsTable = sqliteTable(
+  "question_options",
+  {
+    id: int().primaryKey({ autoIncrement: true }),
+    questionId: int("question_id")
+      .notNull()
+      .references(() => questionsTable.id, { onDelete: "cascade" }),
+    optionText: text("option_text").notNull(),
+    position: int().notNull(),
+    isCorrect: int("is_correct", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("question_options_question_position_unique").on(
+      table.questionId,
+      table.position,
+    ),
+    index("question_options_question_id_idx").on(table.questionId),
   ],
 );
 
@@ -303,6 +340,20 @@ export const assignmentsRelations = relations(
       references: [coursesTable.id],
     }),
     submissions: many(assignmentSubmissionsTable),
+  }),
+);
+
+export const questionsRelations = relations(questionsTable, ({ many }) => ({
+  options: many(questionOptionsTable),
+}));
+
+export const questionOptionsRelations = relations(
+  questionOptionsTable,
+  ({ one }) => ({
+    question: one(questionsTable, {
+      fields: [questionOptionsTable.questionId],
+      references: [questionsTable.id],
+    }),
   }),
 );
 
