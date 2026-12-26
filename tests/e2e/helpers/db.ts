@@ -304,6 +304,91 @@ export async function seedQuestions(
 }
 
 /**
+ * Seeds one multiple-choice question for an assignment directly in the e2e
+ * database (issue #114). The question gets the given position and stores
+ * the correct option's text in `answer`. Options insert in array order with
+ * consecutive positions starting at 0. Exactly one option must be correct.
+ *
+ * Returns the inserted question id.
+ */
+export async function seedMultipleChoiceQuestion(
+  assignmentId: number,
+  questionText: string,
+  options: Array<{ optionText: string; isCorrect: boolean }>,
+  position: number = 0,
+): Promise<number> {
+  const correctOptions = options.filter((option) => option.isCorrect);
+  if (correctOptions.length !== 1) {
+    throw new Error(
+      "seedMultipleChoiceQuestion needs exactly one correct option",
+    );
+  }
+  const inserted = await client.execute({
+    sql: "INSERT INTO questions (question_text, answer, assignment_id, position, question_type, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    args: [
+      questionText,
+      correctOptions[0]!.optionText,
+      assignmentId,
+      position,
+      "multiple_choice",
+      nowPlus(1),
+      nowPlus(1),
+    ],
+  });
+  const questionId = Number(inserted.rows[0]!.id);
+
+  let optionPosition = 0;
+  for (const option of options) {
+    await client.execute({
+      sql: "INSERT INTO question_options (question_id, option_text, position, is_correct, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      args: [
+        questionId,
+        option.optionText,
+        optionPosition,
+        option.isCorrect ? 1 : 0,
+        nowPlus(optionPosition + 2),
+        nowPlus(optionPosition + 2),
+      ],
+    });
+    optionPosition += 1;
+  }
+  return questionId;
+}
+
+/** Reads the stored question_type of one question (issue #114). */
+export async function getQuestionType(
+  questionId: number,
+): Promise<string | null> {
+  const result = await client.execute({
+    sql: "SELECT question_type FROM questions WHERE id = ?",
+    args: [questionId],
+  });
+  const row = result.rows[0];
+  return row === undefined ? null : String(row.question_type);
+}
+
+export type QuestionOptionRow = {
+  optionText: string;
+  position: number;
+  isCorrect: boolean;
+};
+
+/** Returns one question's options in position order (issue #114). */
+export async function getQuestionOptions(
+  questionId: number,
+): Promise<QuestionOptionRow[]> {
+  const result = await client.execute({
+    sql: "SELECT option_text, position, is_correct FROM question_options WHERE question_id = ? ORDER BY position",
+    args: [questionId],
+  });
+  return result.rows.map((row) => ({
+    optionText: String(row.option_text),
+    position: Number(row.position),
+    isCorrect: Boolean(row.is_correct),
+  }));
+}
+
+/**
  * Seeds an assignment submission for the user identified by email.
  *
  * The user is located by email like the row-level seeders above. Only

@@ -318,7 +318,37 @@ function SubmitAnswerComponent() {
               }
             </form.Subscribe>
             <form.Field name="answer">
-              {(field) => <TextField field={field} label="Answer" />}
+              {(field) =>
+                question.questionType === "multiple_choice" ? (
+                  <fieldset className="fieldset">
+                    <legend className="fieldset-legend">Answer</legend>
+                    {(question.options ?? []).map((option, index) => {
+                      const letter = String.fromCharCode(65 + index);
+                      return (
+                        <label
+                          key={`${index}-${option.optionText}`}
+                          className="label cursor-pointer justify-start gap-2"
+                        >
+                          <input
+                            type="radio"
+                            className="radio"
+                            name={field.name}
+                            value={option.optionText}
+                            checked={field.state.value === option.optionText}
+                            onBlur={() => field.handleBlur()}
+                            onChange={() => field.handleChange(option.optionText)}
+                          />
+                          <span>
+                            {letter}. {option.optionText}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                ) : (
+                  <TextField field={field} label="Answer" />
+                )
+              }
             </form.Field>
             <form.Subscribe selector={(state) => state.isSubmitting}>
               {(isSubmitting) => (

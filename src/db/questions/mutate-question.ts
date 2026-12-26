@@ -1,23 +1,79 @@
 import { max, eq } from "drizzle-orm";
 import { db } from "@/db/";
-import { questionsTable } from "../schema";
+import {
+  questionOptionsTable,
+  questionsTable,
+  type QuestionType,
+} from "../schema";
+
+export type QuestionOptionInput = {
+  optionText: string;
+  isCorrect: boolean;
+};
+
+function correctOptionText(options: QuestionOptionInput[]): string {
+  const correctOptions = options.filter((option) => option.isCorrect);
+  if (correctOptions.length !== 1) {
+    throw new Error("A multiple-choice question needs exactly one correct option");
+  }
+  return correctOptions[0]!.optionText;
+}
+
+async function insertQuestionOptions(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  questionId: number,
+  options: QuestionOptionInput[],
+) {
+  if (options.length === 0) return;
+  await tx.insert(questionOptionsTable).values(
+    options.map((option, position) => ({
+      questionId,
+      optionText: option.optionText,
+      position,
+      isCorrect: option.isCorrect,
+    })),
+  );
+}
 
 export async function dbCreateQuestion(data: {
   questionText: string;
-  answer: string;
+  answer?: string;
   assignmentId: number;
+  questionType?: QuestionType;
+  options?: QuestionOptionInput[];
 }) {
-  // next position = highest existing position for this assignment + 1
-  const [{ maxPosition }] = await db
-    .select({ maxPosition: max(questionsTable.position) })
-    .from(questionsTable)
-    .where(eq(questionsTable.assignmentId, data.assignmentId));
+  const questionType = data.questionType ?? "free_text";
+  const options = data.options ?? [];
+  const answer =
+    questionType === "multiple_choice"
+      ? correctOptionText(options)
+      : (data.answer ?? "");
 
-  return db
-    .insert(questionsTable)
-    .values({ ...data, position: (maxPosition ?? -1) + 1 })
-    .returning({ questionId: questionsTable.id })
-    .then((res) => res[0]);
+  return db.transaction(async (tx) => {
+    // next position = highest existing position for this assignment + 1
+    const [{ maxPosition }] = await tx
+      .select({ maxPosition: max(questionsTable.position) })
+      .from(questionsTable)
+      .where(eq(questionsTable.assignmentId, data.assignmentId));
+
+    const created = await tx
+      .insert(questionsTable)
+      .values({
+        questionText: data.questionText,
+        assignmentId: data.assignmentId,
+        answer,
+        questionType,
+        position: (maxPosition ?? -1) + 1,
+      })
+      .returning({ questionId: questionsTable.id })
+      .then((res) => res[0]);
+
+    if (questionType === "multiple_choice") {
+      await insertQuestionOptions(tx, created!.questionId, options);
+    }
+
+    return created;
+  });
 }
 
 /**
@@ -55,22 +111,50 @@ export async function dbCreateQuestions(data: {
 export async function dbUpdateQuestion(
   data: {
     questionText: string;
-    answer: string;
+    answer?: string;
+    questionType?: QuestionType;
+    options?: QuestionOptionInput[];
   },
   questionId: number,
 ) {
-  return db
-    .update(questionsTable)
-    .set(data)
-    .where(eq(questionsTable.id, questionId))
-    .returning()
-    .then((res) => res[0]);
+  const questionType = data.questionType ?? "free_text";
+  const options = data.options ?? [];
+  const answer =
+    questionType === "multiple_choice"
+      ? correctOptionText(options)
+      : (data.answer ?? "");
+
+  return db.transaction(async (tx) => {
+    const updated = await tx
+      .update(questionsTable)
+      .set({
+        questionText: data.questionText,
+        answer,
+        questionType,
+      })
+      .where(eq(questionsTable.id, questionId))
+      .returning()
+      .then((res) => res[0]);
+
+    if (!updated) return updated;
+
+    await tx
+      .delete(questionOptionsTable)
+      .where(eq(questionOptionsTable.questionId, questionId));
+
+    if (questionType === "multiple_choice") {
+      await insertQuestionOptions(tx, questionId, options);
+    }
+
+    return updated;
+  });
 }
 
 // The delete also removes the question's submission_answers rows through
 // the submission_answers.question_id foreign key, which references
-// questions.id (onDelete: "cascade"), so a deleted question cannot leave
-// orphaned answers behind.
+// questions.id (onDelete: "cascade"), and its question_options rows
+// through the question_options.question_id foreign key, so a deleted
+// question cannot leave orphaned answers or options behind.
 export async function dbDeleteQuestion(questionId: number) {
   return db
     .delete(questionsTable)

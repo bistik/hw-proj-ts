@@ -67,9 +67,20 @@ export const defaultValuesAssignment: z.input<typeof assignmentFormSchema> = {
   checkOnSubmit: false,
 };
 
-export const questionFormSchema = z.object({
+export const questionTypes = ["free_text", "multiple_choice"] as const;
+
+export const questionOptionSchema = z.object({
+  optionText: z.string().trim(),
+  isCorrect: z.boolean(),
+});
+
+const questionBaseSchema = z.object({
+  questionType: z.enum(questionTypes, {
+    message: "Please select a question type",
+  }),
   questionText: z.string().min(1, { message: "Question text is required" }),
-  answer: z.string().min(1, { message: "Answer is required" }),
+  answer: z.string().optional(),
+  options: z.array(questionOptionSchema).optional(),
   assignmentId: z
     .number({
       error: "Please select an assignment",
@@ -77,6 +88,86 @@ export const questionFormSchema = z.object({
     .int()
     .positive("Please select a valid assignment"),
 });
+
+function validateQuestionPayload(
+  data: {
+    questionType: (typeof questionTypes)[number];
+    answer?: string;
+    options?: Array<{ optionText: string; isCorrect: boolean }>;
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (data.questionType === "free_text") {
+    if (!data.answer || data.answer.trim().length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["answer"],
+        message: "Answer is required",
+      });
+    }
+    return;
+  }
+
+  if (!data.options) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["options"],
+      message: "Options are required for a multiple-choice question",
+    });
+    return;
+  }
+
+  if (data.options.length < 2) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["options"],
+      message: "A multiple-choice question needs at least two options",
+    });
+  }
+
+  // PR #115 review: the form reads errors for the "options" field, so
+  // each option issue uses the ["options"] path to stay visible.
+  // Duplicate trimmed texts are rejected because the answer stores the
+  // option text, not an option id: two equal options would grade both.
+  const seenOptionTexts = new Set<string>();
+  data.options.forEach((option) => {
+    const optionText = option.optionText.trim();
+    if (optionText.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "Option text is required",
+      });
+      return;
+    }
+    if (seenOptionTexts.has(optionText)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "Option texts must be unique",
+      });
+    }
+    seenOptionTexts.add(optionText);
+  });
+
+  const correctCount = data.options.filter((option) => option.isCorrect).length;
+  if (correctCount !== 1) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["options"],
+      message: "Select exactly one correct option",
+    });
+  }
+}
+
+export const questionFormSchema = questionBaseSchema.superRefine(
+  validateQuestionPayload,
+);
+
+export const freeTextAnswerSchema = z
+  .string()
+  .trim()
+  .min(1, { message: "Answer is required" });
 
 // Issue #79: the AI questions generate form. The count matches the AI
 // tab's "Number of questions" dropdown (issue #70: 1 to 20), so a
@@ -104,8 +195,8 @@ export const aiQuestionsFormSchema = z.object({
   filter: z.string().max(300, { message: "The filter is too long" }),
 });
 
-export const questionUpdateFormSchema = questionFormSchema
-  .pick({ questionText: true, answer: true })
+export const questionUpdateFormSchema = questionBaseSchema
+  .omit({ assignmentId: true })
   .extend({
     questionId: z
       .number({
@@ -113,7 +204,8 @@ export const questionUpdateFormSchema = questionFormSchema
       })
       .int()
       .positive("Please select a valid question"),
-  });
+  })
+  .superRefine(validateQuestionPayload);
 
 export const courseByIdSchema = z.object({
   courseId: z.number().int().positive("Invalid course id"),

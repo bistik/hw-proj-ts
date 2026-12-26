@@ -1,9 +1,10 @@
-import { TextField } from "@/components/text-field";
 import { SubmitButton } from "@/components/submit-button";
 import {
   aiQuestionsFormSchema,
+  freeTextAnswerSchema,
   questionFormSchema,
 } from "@/schemas/course-schema";
+import { QuestionFormFields } from "@/components/question-form-fields";
 import { getAssignmentById } from "@/server/assignments/get-assignment";
 import { getCourseByIdAndAuthor } from "@/server/courses/get-course";
 import { generateQuestions } from "@/server/questions/generate-questions";
@@ -182,7 +183,9 @@ function AssignmentDetailComponent() {
     try {
       await createQuestion({ data: value });
       form.reset();
-      router.invalidate();
+      await router.invalidate();
+      // Land on the Questions tab so the new row is visible right away.
+      await navigate({ search: {} });
     } catch (err) {
       console.error("Error in creating a question", err);
       throw new Error("Could not create a question", { cause: err });
@@ -191,9 +194,14 @@ function AssignmentDetailComponent() {
   const form = useForm({
     defaultValues: {
       assignmentId: assignment.id,
+      questionType: "free_text",
       questionText: "",
       answer: "",
-    },
+      options: [
+        { optionText: "", isCorrect: false },
+        { optionText: "", isCorrect: false },
+      ],
+    } as z.input<typeof questionFormSchema>,
     validators: {
       // Whole-schema validation only on submit (issue #64): the
       // field-scoped onBlur validators on the form.Field elements
@@ -360,17 +368,38 @@ function AssignmentDetailComponent() {
               form.handleSubmit();
             }}
           >
-            <form.Field
-              name="questionText"
-              validators={{ onBlur: questionFormSchema.shape.questionText }}
-            >
-              {(field) => <TextField field={field} label="Question" multiline />}
-            </form.Field>
-            <form.Field
-              name="answer"
-              validators={{ onBlur: questionFormSchema.shape.answer }}
-            >
-              {(field) => <TextField field={field} label="Answer" multiline />}
+            <form.Field name="questionType">
+              {(questionTypeField) => (
+                <form.Field
+                  name="questionText"
+                  validators={{ onBlur: questionFormSchema.shape.questionText }}
+                >
+                  {(questionTextField) => (
+                    <form.Field
+                      name="answer"
+                      validators={{
+                        onBlur:
+                          questionTypeField.state.value === "free_text"
+                            ? freeTextAnswerSchema
+                            : undefined,
+                      }}
+                    >
+                      {(answerField) => (
+                        <form.Field name="options">
+                          {(optionsField) => (
+                            <QuestionFormFields
+                              questionTypeField={questionTypeField}
+                              questionTextField={questionTextField}
+                              answerField={answerField}
+                              optionsField={optionsField}
+                            />
+                          )}
+                        </form.Field>
+                      )}
+                    </form.Field>
+                  )}
+                </form.Field>
+              )}
             </form.Field>
             {/* Issue #51: the pending button disables and shows the daisyUI
                 loading spinner, so a second submit cannot start while the

@@ -24,7 +24,13 @@ export const createQuestion = createServerFn({ method: "POST" })
     }
     await requireUserOwnsCourse(assignment.courseId, context.user.id);
     try {
-      const result = await dbCreateQuestion({ ...data });
+      const result = await dbCreateQuestion({
+        assignmentId: data.assignmentId,
+        questionText: data.questionText,
+        questionType: data.questionType,
+        answer: data.answer,
+        options: data.options,
+      });
       return result;
     } catch (err) {
       console.error("Error in inserting a question record", err);
@@ -43,7 +49,12 @@ export const updateQuestion = createServerFn({ method: "POST" })
     if (!question) throw new Error("Question not found");
     try {
       return await dbUpdateQuestion(
-        { questionText: data.questionText, answer: data.answer },
+        {
+          questionText: data.questionText,
+          questionType: data.questionType,
+          answer: data.answer,
+          options: data.options,
+        },
         data.questionId,
       );
     } catch (err) {

@@ -1,5 +1,10 @@
 import { db } from "@/db/";
-import { assignmentsTable, coursesTable, questionsTable } from "../schema";
+import {
+  assignmentsTable,
+  coursesTable,
+  questionOptionsTable,
+  questionsTable,
+} from "../schema";
 import { and, asc, eq, gt, lt } from "drizzle-orm";
 
 export async function dbGetQuestionsByAssignment(assignmentId: number) {
@@ -30,7 +35,12 @@ export async function dbGetQuestionByIdAndAuthor(
     )
     .limit(1);
 
-  return rows[0]?.question;
+  const question = rows[0]?.question;
+  if (!question) return undefined;
+  if (question.questionType !== "multiple_choice") {
+    return { ...question, options: [] };
+  }
+  return { ...question, options: await dbGetQuestionOptions(question.id) };
 }
 
 export async function dbGetQuestionsForStudent(assignmentId: number) {
@@ -50,12 +60,15 @@ export async function dbGetQuestionByIdAndAssignment(
   assignmentId: number,
   questionId: number,
 ) {
-  return db.query.questionsTable.findFirst({
+  const question = await db.query.questionsTable.findFirst({
     columns: {
       id: true,
       questionText: true,
       assignmentId: true,
       position: true,
+      // Issue #114: the student question page renders multiple-choice
+      // options as radios only for this question type.
+      questionType: true,
       // Issue #104: the student question page shows the correct
       // answer once the student submitted the assignment.
       // getStudentQuestion strips the column for a caller whose
@@ -69,6 +82,20 @@ export async function dbGetQuestionByIdAndAssignment(
         eq(questionsTable.id, questionId),
       ),
   });
+  if (!question) return undefined;
+  if (question.questionType !== "multiple_choice") {
+    return { ...question, options: [] };
+  }
+  // Student reads never need the correct flag; send only the option
+  // text and order so an in-progress answer form cannot reveal it.
+  const options = await dbGetQuestionOptions(questionId);
+  return {
+    ...question,
+    options: options.map((option) => ({
+      optionText: option.optionText,
+      position: option.position,
+    })),
+  };
 }
 
 export async function dbGetNextQuestionByPosition(
@@ -99,4 +126,17 @@ export async function dbGetPreviousQuestionByPosition(
       ),
     orderBy: (questionsTable, { desc }) => [desc(questionsTable.position)],
   });
+}
+
+/** Returns one question's options in display order (issue #114). */
+export async function dbGetQuestionOptions(questionId: number) {
+  return db
+    .select({
+      optionText: questionOptionsTable.optionText,
+      position: questionOptionsTable.position,
+      isCorrect: questionOptionsTable.isCorrect,
+    })
+    .from(questionOptionsTable)
+    .where(eq(questionOptionsTable.questionId, questionId))
+    .orderBy(asc(questionOptionsTable.position));
 }

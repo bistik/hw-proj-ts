@@ -1,5 +1,6 @@
-import { TextField } from "@/components/text-field";
-import { questionUpdateFormSchema } from "@/schemas/course-schema";
+import { QuestionFormFields } from "@/components/question-form-fields";
+import { freeTextAnswerSchema, questionUpdateFormSchema } from "@/schemas/course-schema";
+import type { QuestionType } from "@/db/schema";
 import { getQuestion } from "@/server/questions/get-questions";
 import { updateQuestion } from "@/server/questions/mutate-question";
 import { useForm } from "@tanstack/react-form";
@@ -39,12 +40,24 @@ function RouteComponent() {
       });
     }
   };
+  const storedOptions =
+    question.options && question.options.length > 0
+      ? question.options.map((option) => ({
+          optionText: option.optionText,
+          isCorrect: option.isCorrect,
+        }))
+      : [
+          { optionText: "", isCorrect: false },
+          { optionText: "", isCorrect: false },
+        ];
   const form = useForm({
     defaultValues: {
       questionId: question.id,
+      questionType: (question.questionType ?? "free_text") as QuestionType,
       questionText: question.questionText,
       answer: question.answer,
-    },
+      options: storedOptions,
+    } as z.input<typeof questionUpdateFormSchema>,
     validators: {
       // Whole-schema validation only on submit (issue #64): the
       // field-scoped onBlur validators on the form.Field elements
@@ -61,17 +74,38 @@ function RouteComponent() {
         form.handleSubmit();
       }}
     >
-      <form.Field
-        name="questionText"
-        validators={{ onBlur: questionUpdateFormSchema.shape.questionText }}
-      >
-        {(field) => <TextField field={field} label="Question" multiline />}
-      </form.Field>
-      <form.Field
-        name="answer"
-        validators={{ onBlur: questionUpdateFormSchema.shape.answer }}
-      >
-        {(field) => <TextField field={field} label="Answer" multiline />}
+      <form.Field name="questionType">
+        {(questionTypeField) => (
+          <form.Field
+            name="questionText"
+            validators={{ onBlur: questionUpdateFormSchema.shape.questionText }}
+          >
+            {(questionTextField) => (
+              <form.Field
+                name="answer"
+                validators={{
+                  onBlur:
+                    questionTypeField.state.value === "free_text"
+                      ? freeTextAnswerSchema
+                      : undefined,
+                }}
+              >
+                {(answerField) => (
+                  <form.Field name="options">
+                    {(optionsField) => (
+                      <QuestionFormFields
+                        questionTypeField={questionTypeField}
+                        questionTextField={questionTextField}
+                        answerField={answerField}
+                        optionsField={optionsField}
+                      />
+                    )}
+                  </form.Field>
+                )}
+              </form.Field>
+            )}
+          </form.Field>
+        )}
       </form.Field>
       <button type="submit" className="btn btn-primary">
         Update question

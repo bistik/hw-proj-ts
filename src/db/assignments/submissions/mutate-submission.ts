@@ -1,5 +1,9 @@
 import { db } from "@/db/";
-import { assignmentSubmissionsTable, submissionAnswersTable } from "@/db/schema";
+import {
+  assignmentSubmissionsTable,
+  questionOptionsTable,
+  submissionAnswersTable,
+} from "@/db/schema";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 export async function dbCreateSubmission(data: {
@@ -94,6 +98,36 @@ export async function dbSubmitAssignment(data: {
     questions.map((question) => [question.id, question.answer]),
   );
 
+  // Issue #114: a multiple-choice question's correct answer is the
+  // option marked correct. Fall back to the question's answer column when
+  // no option row exists.
+  const multipleChoiceIds = questions
+    .filter((question) => question.questionType === "multiple_choice")
+    .map((question) => question.id);
+  const correctOptions = new Map<number, string>();
+  if (multipleChoiceIds.length > 0) {
+    const optionRows = await db
+      .select({
+        questionId: questionOptionsTable.questionId,
+        optionText: questionOptionsTable.optionText,
+      })
+      .from(questionOptionsTable)
+      .where(
+        and(
+          inArray(questionOptionsTable.questionId, multipleChoiceIds),
+          eq(questionOptionsTable.isCorrect, true),
+        ),
+      );
+    for (const option of optionRows) {
+      if (!correctOptions.has(option.questionId)) {
+        correctOptions.set(option.questionId, option.optionText);
+      }
+    }
+  }
+  const questionTypes = new Map(
+    questions.map((question) => [question.id, question.questionType]),
+  );
+
   const submission = await db.query.assignmentSubmissionsTable.findFirst({
     where: (t, { and, eq }) =>
       and(
@@ -117,10 +151,13 @@ export async function dbSubmitAssignment(data: {
   const correctIds: number[] = [];
   const incorrectIds: number[] = [];
   for (const answer of answers) {
+    const questionId = answer.questionId;
     const correctAnswer =
-      answer.questionId === null
+      questionId === null
         ? undefined
-        : correctAnswers.get(answer.questionId);
+        : questionTypes.get(questionId) === "multiple_choice"
+          ? (correctOptions.get(questionId) ?? correctAnswers.get(questionId))
+          : correctAnswers.get(questionId);
     // An answer row without a question of this assignment has nothing
     // to check: leave it ungraded.
     if (correctAnswer === undefined) continue;
