@@ -137,6 +137,80 @@ export async function seedQuestion(
 }
 
 /**
+ * Adds one multiple-choice questions row and its ordered options (issue
+ * #114). The question stores the correct option's text in `answer`, so the
+ * existing review and display code can show it. Option order comes from the
+ * array order. Exactly one option must be marked correct.
+ */
+export async function seedMultipleChoiceQuestion(
+  assignmentId: number,
+  questionText: string,
+  options: Array<{ optionText: string; isCorrect: boolean }>,
+  position: number,
+): Promise<number> {
+  const correctOptions = options.filter((option) => option.isCorrect);
+  if (correctOptions.length !== 1) {
+    throw new Error(
+      "seedMultipleChoiceQuestion needs exactly one correct option",
+    );
+  }
+  const answer = correctOptions[0]!.optionText;
+  const rows = (await db.all(sql`INSERT INTO \`questions\` (
+    \`question_text\`, \`assignment_id\`, \`answer\`, \`position\`, \`question_type\`, \`created_at\`, \`updated_at\`
+  ) VALUES (${questionText}, ${assignmentId}, ${answer}, ${position}, 'multiple_choice', 0, 0)
+  RETURNING \`id\``)) as Array<{ id: number }>;
+  const questionId = rows[0]!.id;
+
+  let optionPosition = 0;
+  for (const option of options) {
+    await db.run(sql`INSERT INTO \`question_options\` (
+      \`question_id\`, \`option_text\`, \`position\`, \`is_correct\`, \`created_at\`, \`updated_at\`
+    ) VALUES (${questionId}, ${option.optionText}, ${optionPosition}, ${option.isCorrect ? 1 : 0}, 0, 0)`);
+    optionPosition += 1;
+  }
+  return questionId;
+}
+
+/** Reads the question_type of one questions row (issue #114). */
+export async function getQuestionType(
+  questionId: number,
+): Promise<string | null> {
+  const rows = (await db.all(sql`SELECT
+    \`question_type\`
+  FROM \`questions\` WHERE \`id\` = ${questionId}`)) as Array<{
+    question_type: string;
+  }>;
+  const row = rows[0];
+  return row === undefined ? null : String(row.question_type);
+}
+
+export type QuestionOptionRow = {
+  optionText: string;
+  position: number;
+  isCorrect: boolean;
+};
+
+/** Returns the options of one question, ordered by position (issue #114). */
+export async function getQuestionOptions(
+  questionId: number,
+): Promise<QuestionOptionRow[]> {
+  const rows = (await db.all(sql`SELECT
+    \`option_text\` AS optionText,
+    \`position\`,
+    \`is_correct\` AS isCorrect
+  FROM \`question_options\` WHERE \`question_id\` = ${questionId} ORDER BY \`position\``)) as Array<{
+    optionText: string;
+    position: number;
+    isCorrect: number;
+  }>;
+  return rows.map((row) => ({
+    optionText: String(row.optionText),
+    position: Number(row.position),
+    isCorrect: Boolean(row.isCorrect),
+  }));
+}
+
+/**
  * Adds one assignment_submissions row for the given user and returns
  * its id. submittedAt defaults to null: an in-progress submission, the
  * state the unsubmitted-work guard of issue #41 must catch. Pass a
