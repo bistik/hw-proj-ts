@@ -47,6 +47,7 @@ export const generateQuestions = createServerFn({ method: "POST" })
       example: assignment.example,
       filter: data.filter,
       count: data.count,
+      questionType: data.questionType,
     });
 
     let questions;
@@ -58,6 +59,7 @@ export const generateQuestions = createServerFn({ method: "POST" })
       questions = await generateQuestionsWithLlm(messages, {
         session: `hw-proj-ts-assignment-${assignment.id}`,
         count: data.count,
+        questionType: data.questionType,
       });
     } catch (err) {
       console.error("Error in generating questions with the LLM", err);
@@ -67,7 +69,10 @@ export const generateQuestions = createServerFn({ method: "POST" })
     try {
       return await dbCreateQuestions({
         assignmentId: assignment.id,
-        questions,
+        questions: questions.map((question) => ({
+          ...question,
+          questionType: data.questionType,
+        })),
       });
     } catch (err) {
       console.error("Error in inserting the generated questions", err);

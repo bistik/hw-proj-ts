@@ -93,3 +93,40 @@ describe("aiQuestionsFormSchema (issue #79)", () => {
     expect(result.success).toBe(false);
   });
 });
+
+// Issue #116, test-driven development red phase: the AI generate payload
+// carries the requested question type. The contract:
+// - The type is "free_text" or "multiple_choice".
+// - A missing type defaults to "free_text", so the current form payload
+//   keeps its behavior.
+// - An unknown type is rejected before any work.
+describe("aiQuestionsFormSchema question type (issue #116)", () => {
+  it("defaults a missing question type to free text", () => {
+    const result = aiQuestionsFormSchema.safeParse(validPayload);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.questionType).toBe("free_text");
+    }
+  });
+
+  it("accepts and keeps free text and multiple choice", () => {
+    for (const questionType of ["free_text", "multiple_choice"] as const) {
+      const result = aiQuestionsFormSchema.safeParse({
+        ...validPayload,
+        questionType,
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.questionType).toBe(questionType);
+      }
+    }
+  });
+
+  it("rejects an unknown question type", () => {
+    const result = aiQuestionsFormSchema.safeParse({
+      ...validPayload,
+      questionType: "true_false",
+    });
+    expect(result.success).toBe(false);
+  });
+});

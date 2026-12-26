@@ -12,6 +12,12 @@ export type QuestionOptionInput = {
 };
 
 function correctOptionText(options: QuestionOptionInput[]): string {
+  // PR #117 review: the answer stores the correct option text, so
+  // duplicate trimmed texts would grade both options as correct.
+  const optionTexts = options.map((option) => option.optionText.trim());
+  if (new Set(optionTexts).size !== optionTexts.length) {
+    throw new Error("Option texts must be unique");
+  }
   const correctOptions = options.filter((option) => option.isCorrect);
   if (correctOptions.length !== 1) {
     throw new Error("A multiple-choice question needs exactly one correct option");
@@ -81,30 +87,66 @@ export async function dbCreateQuestion(data: {
  * positions start after the highest existing position of the assignment,
  * then increase by one in input order. A failure rolls back the whole
  * insert, so the assignment never keeps a partial list of questions.
+ *
+ * Issue #116: an item may ask for a multiple-choice question. The
+ * question type defaults to free_text. A multiple-choice item stores its
+ * type, its ordered options, and the single correct option's text as the
+ * answer.
  */
 export async function dbCreateQuestions(data: {
   assignmentId: number;
   questions: {
     questionText: string;
-    answer: string;
+    answer?: string;
+    questionType?: QuestionType;
+    options?: QuestionOptionInput[];
   }[];
 }) {
+  const prepared = data.questions.map((question) => {
+    const questionType = question.questionType ?? "free_text";
+    const options = question.options ?? [];
+    const answer =
+      questionType === "multiple_choice"
+        ? correctOptionText(options)
+        : (question.answer ?? "");
+    return {
+      questionText: question.questionText,
+      questionType,
+      answer,
+      options,
+    };
+  });
+
   return db.transaction(async (tx) => {
     const [{ maxPosition }] = await tx
       .select({ maxPosition: max(questionsTable.position) })
       .from(questionsTable)
       .where(eq(questionsTable.assignmentId, data.assignmentId));
 
-    return tx
-      .insert(questionsTable)
-      .values(
-        data.questions.map((question, index) => ({
-          ...question,
+    // PR #117 review: SQLite does not guarantee the row order of a
+    // multi-row INSERT ... RETURNING. Insert each question and its
+    // options one at a time, so every option attaches to the right id.
+    const created = [];
+    for (const [index, question] of prepared.entries()) {
+      const row = await tx
+        .insert(questionsTable)
+        .values({
+          questionText: question.questionText,
+          answer: question.answer,
+          questionType: question.questionType,
           assignmentId: data.assignmentId,
           position: (maxPosition ?? -1) + 1 + index,
-        })),
-      )
-      .returning({ questionId: questionsTable.id });
+        })
+        .returning({ questionId: questionsTable.id })
+        .then((res) => res[0]!);
+
+      if (question.questionType === "multiple_choice") {
+        await insertQuestionOptions(tx, row.questionId, question.options);
+      }
+      created.push(row);
+    }
+
+    return created;
   });
 }
 

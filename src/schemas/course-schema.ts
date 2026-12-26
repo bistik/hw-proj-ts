@@ -193,6 +193,15 @@ export const aiQuestionsFormSchema = z.object({
     .min(1, { message: "Select at least one question" })
     .max(20, { message: "Select at most 20 questions" }),
   filter: z.string().max(300, { message: "The filter is too long" }),
+  // Issue #116: the AI generate form asks for free text or multiple
+  // choice. A missing type keeps the free-text behavior.
+  questionType: z.enum(questionTypes).default("free_text"),
+});
+
+// The form always carries a question type, so its validator requires the
+// field while the server schema defaults a missing value.
+export const aiQuestionsFormValidator = aiQuestionsFormSchema.extend({
+  questionType: z.enum(questionTypes),
 });
 
 export const questionUpdateFormSchema = questionBaseSchema
