@@ -44,6 +44,18 @@ const llmMultipleChoiceQuestionSchema = z
         message: "A multiple-choice question needs exactly one correct option",
       });
     }
+    // PR #117 review: the answer stores the correct option text, so
+    // duplicate trimmed texts would grade both options as correct.
+    const optionTexts = question.options.map((option) =>
+      option.optionText.trim(),
+    );
+    if (new Set(optionTexts).size !== optionTexts.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["options"],
+        message: "Option texts must be unique",
+      });
+    }
   });
 
 const llmFreeTextQuestionsSchema = z.object({

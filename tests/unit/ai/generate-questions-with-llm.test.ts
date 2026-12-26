@@ -319,6 +319,22 @@ describe("generateQuestionsWithLlm multiple choice (issue #116)", () => {
     });
   });
 
+  it("rejects a multiple-choice question with duplicate trimmed option texts", async () => {
+    // PR #117 review: the stored answer is the option text, so duplicate
+    // options would grade both choices as correct.
+    await rejectMultipleChoice({
+      questions: [
+        {
+          questionText: "1 + 1 = ?",
+          options: [
+            { optionText: "Two", isCorrect: false },
+            { optionText: "  Two  ", isCorrect: true },
+          ],
+        },
+      ],
+    });
+  });
+
   it("rejects a free-text answer shape when multiple choice is requested", async () => {
     await rejectMultipleChoice({ questions: parsedQuestions });
   });

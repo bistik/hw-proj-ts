@@ -106,6 +106,7 @@ describe("buildQuestionPrompt multiple choice (issue #116)", () => {
     expect(text).toContain("iscorrect");
     expect(text).toMatch(/at least (two|2) options/);
     expect(text).toContain("exactly one correct option");
+    expect(text).toContain("unique");
     expect(text).toMatch(/in order|ordered/);
   });
 

@@ -44,6 +44,7 @@ export function buildQuestionPrompt(
             "Produce each question with an ordered options array in the order the options must appear.",
             "Each question must have at least two options, and each option must have optionText and isCorrect.",
             "Each question must have exactly one correct option.",
+            "All option texts in a question must be unique.",
             'Answer with JSON only, in this exact shape:',
             '{"questions":[{"questionText":"...","options":[{"optionText":"...","isCorrect":true},{"optionText":"...","isCorrect":false}]}]}',
           ].join(" ")

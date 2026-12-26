@@ -130,6 +130,38 @@ describe("dbCreateQuestions generated questions (issue #116)", () => {
     expect(optionRows).toEqual([]);
   });
 
+  it("inserts nothing when a multiple-choice item has duplicate option texts", async () => {
+    await seedAssignment(11605);
+
+    // PR #117 review: the answer stores the option text, so duplicate
+    // trimmed texts would grade both choices as correct.
+    await expect(
+      dbCreateQuestions({
+        assignmentId: 11605,
+        questions: [
+          {
+            questionText: "Valid item",
+            questionType: "multiple_choice",
+            options: [
+              { optionText: "Rollback unique option", isCorrect: true },
+              { optionText: "Rollback other option", isCorrect: false },
+            ],
+          },
+          {
+            questionText: "Duplicate item",
+            questionType: "multiple_choice",
+            options: [
+              { optionText: "Same", isCorrect: false },
+              { optionText: "  Same  ", isCorrect: true },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow(/unique/);
+
+    expect(await getQuestions(11605)).toEqual([]);
+  });
+
   it("rolls back questions and options when an option insert fails", async () => {
     await seedAssignment(11604);
 

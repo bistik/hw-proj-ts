@@ -12,6 +12,12 @@ export type QuestionOptionInput = {
 };
 
 function correctOptionText(options: QuestionOptionInput[]): string {
+  // PR #117 review: the answer stores the correct option text, so
+  // duplicate trimmed texts would grade both options as correct.
+  const optionTexts = options.map((option) => option.optionText.trim());
+  if (new Set(optionTexts).size !== optionTexts.length) {
+    throw new Error("Option texts must be unique");
+  }
   const correctOptions = options.filter((option) => option.isCorrect);
   if (correctOptions.length !== 1) {
     throw new Error("A multiple-choice question needs exactly one correct option");
@@ -117,27 +123,27 @@ export async function dbCreateQuestions(data: {
       .from(questionsTable)
       .where(eq(questionsTable.assignmentId, data.assignmentId));
 
-    const created = await tx
-      .insert(questionsTable)
-      .values(
-        prepared.map((question, index) => ({
+    // PR #117 review: SQLite does not guarantee the row order of a
+    // multi-row INSERT ... RETURNING. Insert each question and its
+    // options one at a time, so every option attaches to the right id.
+    const created = [];
+    for (const [index, question] of prepared.entries()) {
+      const row = await tx
+        .insert(questionsTable)
+        .values({
           questionText: question.questionText,
           answer: question.answer,
           questionType: question.questionType,
           assignmentId: data.assignmentId,
           position: (maxPosition ?? -1) + 1 + index,
-        })),
-      )
-      .returning({ questionId: questionsTable.id });
+        })
+        .returning({ questionId: questionsTable.id })
+        .then((res) => res[0]!);
 
-    for (const [index, question] of prepared.entries()) {
       if (question.questionType === "multiple_choice") {
-        await insertQuestionOptions(
-          tx,
-          created[index]!.questionId,
-          question.options,
-        );
+        await insertQuestionOptions(tx, row.questionId, question.options);
       }
+      created.push(row);
     }
 
     return created;
