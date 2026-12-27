@@ -196,7 +196,7 @@ function RouteComponent() {
             />
             <button
               type="button"
-              className="btn btn-sm mt-2 self-start"
+              className="btn btn-secondary btn-sm mt-2 justify-self-start"
               disabled={isGenerating}
               onClick={handleGenerate}
             >
