@@ -141,6 +141,10 @@ export const questionsTable = sqliteTable(
       onDelete: "cascade",
     }),
     answer: text().notNull(),
+    // Issue #118: the author's optional step-by-step solution breakdown.
+    // The column is nullable so existing questions and new questions can
+    // stay without a breakdown.
+    breakdown: text(),
     // Issue #114: questions default to free text so every existing row
     // and every free-text insert keeps its current behavior.
     questionType: text("question_type", { enum: questionTypes })

@@ -54,6 +54,7 @@ export const updateQuestion = createServerFn({ method: "POST" })
           questionType: data.questionType,
           answer: data.answer,
           options: data.options,
+          breakdown: data.breakdown,
         },
         data.questionId,
       );

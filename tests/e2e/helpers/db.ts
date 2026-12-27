@@ -304,6 +304,48 @@ export async function seedQuestions(
 }
 
 /**
+ * Seeds one free-text question with a stored solution breakdown (issue
+ * #118). The dedicated helper keeps the older seedQuestions helper free
+ * of the new column, so unrelated specs do not fail before the migration.
+ */
+export async function seedQuestionWithBreakdown(
+  assignmentId: number,
+  questionText: string,
+  answer: string,
+  breakdown: string | null,
+  position: number = 0,
+): Promise<number> {
+  const inserted = await client.execute({
+    sql: "INSERT INTO questions (question_text, answer, assignment_id, breakdown, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    args: [
+      questionText,
+      answer,
+      assignmentId,
+      breakdown,
+      position,
+      nowPlus(position + 1),
+      nowPlus(position + 1),
+    ],
+  });
+  return Number(inserted.rows[0]!.id);
+}
+
+/** Reads the stored solution breakdown of one question (issue #118). */
+export async function getQuestionBreakdown(
+  questionId: number,
+): Promise<string | null> {
+  const result = await client.execute({
+    sql: "SELECT breakdown FROM questions WHERE id = ?",
+    args: [questionId],
+  });
+  const row = result.rows[0];
+  if (row === undefined || row.breakdown === null || row.breakdown === undefined) {
+    return null;
+  }
+  return String(row.breakdown);
+}
+
+/**
  * Seeds one multiple-choice question for an assignment directly in the e2e
  * database (issue #114). The question gets the given position and stores
  * the correct option's text in `answer`. Options insert in array order with

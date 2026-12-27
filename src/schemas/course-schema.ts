@@ -213,6 +213,12 @@ export const questionUpdateFormSchema = questionBaseSchema
       })
       .int()
       .positive("Please select a valid question"),
+    // Issue #118: the edit form always sends the solution breakdown.
+    // Empty is valid, so the author can clear the field. The text is
+    // kept unchanged, including its line breaks.
+    breakdown: z
+      .string({ error: "Solution breakdown is required" })
+      .max(20000, { message: "Solution breakdown is too long" }),
   })
   .superRefine(validateQuestionPayload);
 

@@ -39,6 +39,10 @@ export default defineConfig({
       TURSO_DATABASE_URL: "file:./tests/e2e/e2e-test.db",
       TURSO_AUTH_TOKEN: "local-e2e-file-db",
       BETTER_AUTH_URL: "http://localhost:3100",
+      // Issue #118: the breakdown spec starts a local mock chat
+      // completions server on this fixed address in the test process.
+      OPENCODE_API_KEY: "e2e-test-key",
+      OPENCODE_BASE_URL: "http://127.0.0.1:3199/v1",
       // The limiter always runs in E2E (src/lib/email/rate-limit.ts). The
       // suite signs a user up through the real API in almost every spec.
       // E2E has no proxy headers, so every sign-up counts against one

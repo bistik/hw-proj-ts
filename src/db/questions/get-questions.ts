@@ -75,6 +75,10 @@ export async function dbGetQuestionByIdAndAssignment(
       // submission is still in progress, so the internal reads here
       // (next/prev question, answer upsert) never leak it.
       answer: true,
+      // Issue #118: the student question page shows the solution
+      // breakdown after submission. getStudentQuestion strips the
+      // column with the same gate as the answer.
+      breakdown: true,
     },
     where: (questionsTable, { and, eq }) =>
       and(

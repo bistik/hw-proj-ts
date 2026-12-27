@@ -137,6 +137,39 @@ export async function seedQuestion(
 }
 
 /**
+ * Adds one questions row with a stored solution breakdown (issue #118).
+ * The dedicated helper keeps the older seedQuestion helper free of the
+ * new column, so unrelated tests do not fail on the missing migration.
+ */
+export async function seedQuestionWithBreakdown(
+  assignmentId: number,
+  questionText: string,
+  answer: string,
+  breakdown: string | null,
+  position: number,
+): Promise<number> {
+  const rows = (await db.all(sql`INSERT INTO \`questions\` (
+    \`question_text\`, \`assignment_id\`, \`answer\`, \`breakdown\`, \`position\`, \`created_at\`, \`updated_at\`
+  ) VALUES (${questionText}, ${assignmentId}, ${answer}, ${breakdown}, ${position}, 0, 0)
+  RETURNING \`id\``)) as Array<{ id: number }>;
+  return rows[0]!.id;
+}
+
+/** Reads the stored breakdown of one questions row (issue #118). */
+export async function getQuestionBreakdown(
+  questionId: number,
+): Promise<string | null> {
+  const rows = (await db.all(sql`SELECT
+    \`breakdown\`
+  FROM \`questions\` WHERE \`id\` = ${questionId}`)) as Array<{
+    breakdown: string | null;
+  }>;
+  const row = rows[0];
+  if (row === undefined || row.breakdown === null) return null;
+  return row.breakdown;
+}
+
+/**
  * Adds one multiple-choice questions row and its ordered options (issue
  * #114). The question stores the correct option's text in `answer`, so the
  * existing review and display code can show it. Option order comes from the

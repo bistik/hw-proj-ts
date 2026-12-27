@@ -156,6 +156,7 @@ export async function dbUpdateQuestion(
     answer?: string;
     questionType?: QuestionType;
     options?: QuestionOptionInput[];
+    breakdown?: string;
   },
   questionId: number,
 ) {
@@ -173,6 +174,7 @@ export async function dbUpdateQuestion(
         questionText: data.questionText,
         answer,
         questionType,
+        breakdown: data.breakdown ?? null,
       })
       .where(eq(questionsTable.id, questionId))
       .returning()

@@ -163,10 +163,12 @@ describe("questionFormSchema multiple choice (issue #114)", () => {
 describe("questionUpdateFormSchema multiple choice (issue #114)", () => {
   const freeTextUpdate = {
     questionId: 11,
+    breakdown: "",
     ...freeTextPayload,
   };
   const multipleChoiceUpdate = {
     questionId: 11,
+    breakdown: "",
     ...multipleChoicePayload,
   };
 

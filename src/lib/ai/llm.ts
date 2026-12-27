@@ -177,3 +177,47 @@ export async function generateQuestionsWithLlm(
     ? questions.slice(0, options.count)
     : questions) as LlmQuestion[];
 }
+
+/**
+ * Sends the given messages to the chat completions endpoint and returns
+ * the plain text solution breakdown (issue #118).
+ *
+ * The function uses the same gateway settings as generateQuestionsWithLlm:
+ * OPENCODE_API_KEY, the 30-second timeout, no retries, the custom user
+ * agent, and the x-opencode-session header. A missing key throws before
+ * any request. An empty or whitespace-only answer is rejected, and the
+ * returned text is bounded to the 20000-character form maximum.
+ */
+export async function generateBreakdownWithLlm(
+  messages: ChatMessage[],
+  options: { session: string },
+): Promise<string> {
+  const apiKey = process.env.OPENCODE_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "OPENCODE_API_KEY is not set, so the LLM service cannot be reached.",
+    );
+  }
+  const baseURL = process.env.OPENCODE_BASE_URL ?? LLM_DEFAULT_BASE_URL;
+  const model = process.env.OPENCODE_MODEL ?? LLM_DEFAULT_MODEL;
+  const client = new OpenAI({
+    apiKey,
+    baseURL,
+    timeout: LLM_TIMEOUT_MS,
+    maxRetries: 0,
+    defaultHeaders: {
+      "User-Agent": LLM_USER_AGENT,
+      "x-opencode-session": options.session,
+    },
+  });
+
+  const completion = await client.chat.completions.create({
+    model,
+    messages: messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+  });
+  const content = (completion.choices[0]?.message?.content ?? "").trim();
+  if (content.length === 0) {
+    throw new Error("The model returned an empty solution breakdown.");
+  }
+  return content.slice(0, 20000);
+}

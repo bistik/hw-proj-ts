@@ -159,6 +159,21 @@ function SubmitAnswerComponent() {
     score: number;
     total: number;
   } | null>(null);
+  // Issue #118 follow-up: the solution breakdown is hidden behind a
+  // toggle link and stays hidden when the student's answer is correct.
+  const [solutionOpen, setSolutionOpen] = useState(false);
+  const isAnswerCorrect =
+    currentAnswer !== null &&
+    currentAnswer !== undefined &&
+    (currentAnswer.isCorrect === true ||
+      (currentAnswer.isCorrect !== false &&
+        question.answer !== undefined &&
+        currentAnswer.answer.trim() === question.answer.trim()));
+  const hasBreakdown =
+    question.breakdown !== undefined &&
+    question.breakdown !== null &&
+    question.breakdown.trim().length > 0;
+  const showBreakdown = !isAnswerCorrect && hasBreakdown;
 
   const handleSubmit = async ({
     value,
@@ -272,6 +287,29 @@ function SubmitAnswerComponent() {
                 so getByText finds the whole line. */}
             {question.answer !== undefined && (
               <p>Correct answer: {question.answer}</p>
+            )}
+            {/* Issue #118: after submission, an incorrect answer gets a
+                toggle link below the correct answer. The breakdown
+                stays hidden until the link is clicked, and the
+                whitespace-pre-wrap class preserves its line breaks. A
+                correct answer hides the breakdown, and an empty
+                breakdown shows no link or block. */}
+            {showBreakdown && question.breakdown !== undefined && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  className="link"
+                  aria-expanded={solutionOpen}
+                  onClick={() => setSolutionOpen((open) => !open)}
+                >
+                  Solution step-by-step
+                </button>
+                {solutionOpen && (
+                  <p className="whitespace-pre-wrap">
+                    {question.breakdown}
+                  </p>
+                )}
+              </div>
             )}
             <Link
               to="/student/assignments/$assignmentId"

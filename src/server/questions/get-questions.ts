@@ -122,7 +122,14 @@ export const getStudentQuestion = createServerFn({ method: "GET" })
         courseId: assignment.courseId,
         question: !question
           ? null
-          : { ...question, answer: submitted ? question.answer : undefined },
+          : {
+              ...question,
+              answer: submitted ? question.answer : undefined,
+              // Issue #118: the breakdown travels with the same gate as
+              // the correct answer, so an in-progress student cannot
+              // read it from the network payload.
+              breakdown: submitted ? question.breakdown : undefined,
+            },
       };
     } catch (err) {
       console.error(

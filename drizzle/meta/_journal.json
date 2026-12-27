@@ -71,6 +71,13 @@
       "when": 1798269651911,
       "tag": "0009_add-multiple-choice-questions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798330298082,
+      "tag": "0010_add-breakdown-to-questions",
+      "breakpoints": true
     }
   ]
 }
