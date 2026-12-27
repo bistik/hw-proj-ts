@@ -294,6 +294,33 @@ test.describe("solution breakdown author page (issue #118)", () => {
     await expect(button).toBeEnabled();
   });
 
+  test("a late response does not overwrite the breakdown after the question changes", async ({
+    page,
+  }) => {
+    const { assignmentId } = await seedAuthorAssignment();
+    const [questionId] = await seedQuestions(
+      assignmentId,
+      ["What is 2 + 2?"],
+      ["4"],
+    );
+    await installMock(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return { content: GENERATED_BREAKDOWN };
+    });
+    await openEditQuestion(page, assignmentId, questionId!);
+
+    const button = generateButton(page);
+    const textarea = breakdownTextarea(page);
+    await button.click();
+    await expect(button).toBeDisabled();
+
+    await fieldWithLegend(page, "Question")
+      .locator("textarea")
+      .fill("What is 3 + 3?");
+    await expect(button).toBeEnabled({ timeout: 10_000 });
+    await expect(textarea).toHaveValue("");
+  });
+
   test("an LLM failure shows an error alert and keeps the current textarea value", async ({
     page,
   }) => {

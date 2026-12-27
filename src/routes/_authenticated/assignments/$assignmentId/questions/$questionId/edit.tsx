@@ -29,6 +29,22 @@ export const Route = createFileRoute(
   component: RouteComponent,
 });
 
+function getBreakdownInput(values: z.input<typeof questionUpdateFormSchema>) {
+  const options =
+    values.questionType === "multiple_choice" ? (values.options ?? []) : [];
+  const selectedOption = options.find((option) => option.isCorrect);
+  const answer =
+    values.questionType === "multiple_choice"
+      ? (selectedOption?.optionText ?? "")
+      : (values.answer ?? "");
+  return {
+    questionType: values.questionType,
+    questionText: values.questionText,
+    answer,
+    options,
+  };
+}
+
 function RouteComponent() {
   const { question } = Route.useLoaderData();
   const { assignmentId } = Route.useParams();
@@ -94,20 +110,11 @@ function RouteComponent() {
 
   const handleGenerate = async () => {
     const values = form.state.values;
-    const options =
-      values.questionType === "multiple_choice" ? (values.options ?? []) : [];
-    const selectedOption = options.find((option) => option.isCorrect);
-    const answer =
-      values.questionType === "multiple_choice"
-        ? (selectedOption?.optionText ?? "")
-        : (values.answer ?? "");
+    const input = getBreakdownInput(values);
     const payload = {
       questionId: question.id,
-      questionType: values.questionType,
-      questionText: values.questionText,
-      answer,
+      ...input,
       breakdown: values.breakdown ?? "",
-      options,
     };
     const validation = questionUpdateFormSchema.safeParse(payload);
     if (!validation.success) {
@@ -117,6 +124,10 @@ function RouteComponent() {
       );
       return;
     }
+    // PR #119 review: the request can run for up to 30 seconds. Capture
+    // the question input before the request, so a late response cannot
+    // overwrite a breakdown after the author edits the question.
+    const snapshot = JSON.stringify(input);
     setGenerateError(null);
     setIsGenerating(true);
     try {
@@ -129,7 +140,9 @@ function RouteComponent() {
           options: payload.options,
         },
       });
-      form.setFieldValue("breakdown", breakdown);
+      if (JSON.stringify(getBreakdownInput(form.state.values)) === snapshot) {
+        form.setFieldValue("breakdown", breakdown);
+      }
     } catch (err) {
       const message =
         err instanceof Error && /breakdown/i.test(err.message)
