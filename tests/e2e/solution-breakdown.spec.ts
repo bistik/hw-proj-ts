@@ -406,6 +406,7 @@ test.describe("solution breakdown student page (issue #118)", () => {
     await page.goto(
       `/student/assignments/${assignmentId}/questions/${questionId}`,
     );
+    await page.waitForLoadState("networkidle");
     await expect(
       page.getByRole("heading", { name: questionText }),
     ).toBeVisible();
@@ -414,20 +415,59 @@ test.describe("solution breakdown student page (issue #118)", () => {
     await expect(correctAnswerLine).toBeVisible();
     await expect(correctAnswerLine).toContainText(answer);
 
-    await expect(
-      page.getByText("Solution breakdown", { exact: true }),
-    ).toBeVisible();
+    const breakdownLink = page.getByRole("button", {
+      name: "Solution step-by-step",
+    });
+    await expect(breakdownLink).toBeVisible();
     const breakdownBlock = page
       .locator(".whitespace-pre-wrap")
       .filter({ hasText: "UNIQUE-STEP-ONE" });
+    await expect(breakdownBlock).toHaveCount(0);
+
+    const correctBox = await correctAnswerLine.boundingBox();
+    const linkBox = await breakdownLink.boundingBox();
+    expect(correctBox).not.toBeNull();
+    expect(linkBox).not.toBeNull();
+    expect(linkBox!.y).toBeGreaterThan(correctBox!.y);
+
+    await breakdownLink.click();
     await expect(breakdownBlock).toBeVisible();
     expect(await breakdownBlock.textContent()).toBe(breakdown);
 
-    const correctBox = await correctAnswerLine.boundingBox();
     const breakdownBox = await breakdownBlock.boundingBox();
-    expect(correctBox).not.toBeNull();
     expect(breakdownBox).not.toBeNull();
-    expect(breakdownBox!.y).toBeGreaterThan(correctBox!.y);
+    expect(breakdownBox!.y).toBeGreaterThan(linkBox!.y);
+
+    await breakdownLink.click();
+    await expect(breakdownBlock).toHaveCount(0);
+  });
+
+  test("a submitted student with the correct answer does not see the breakdown link", async ({
+    page,
+  }) => {
+    const breakdown =
+      "1. CORRECT-ANSWER-HIDDEN-STEP-ONE\n2. CORRECT-ANSWER-HIDDEN-STEP-TWO";
+    const { assignmentId, questionId, answer } =
+      await seedStudentQuestion(breakdown);
+    await seedSubmission(assignmentId, TEST_USER.email, Date.now());
+    await seedSubmissionAnswer(
+      assignmentId,
+      TEST_USER.email,
+      questionId,
+      answer,
+    );
+
+    await loginViaUi(page, TEST_USER);
+    await page.goto(
+      `/student/assignments/${assignmentId}/questions/${questionId}`,
+    );
+    await expect(page.getByText(/^Correct answer: /)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Solution step-by-step" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText("CORRECT-ANSWER-HIDDEN-STEP-ONE"),
+    ).toHaveCount(0);
   });
 
   test("a submitted student does not see an empty breakdown", async ({
@@ -448,7 +488,7 @@ test.describe("solution breakdown student page (issue #118)", () => {
     );
     await expect(page.getByText(/^Correct answer: /)).toBeVisible();
     await expect(
-      page.getByText("Solution breakdown", { exact: true }),
+      page.getByRole("button", { name: "Solution step-by-step" }),
     ).toHaveCount(0);
   });
 
@@ -492,7 +532,7 @@ test.describe("solution breakdown student page (issue #118)", () => {
       page.getByRole("button", { name: "Submit answer" }),
     ).toBeVisible();
     await expect(
-      page.getByText("Solution breakdown", { exact: true }),
+      page.getByRole("button", { name: "Solution step-by-step" }),
     ).toHaveCount(0);
     await expect(page.getByText("HIDDEN-BREAKDOWN-MARKER-ONE")).toHaveCount(0);
 
