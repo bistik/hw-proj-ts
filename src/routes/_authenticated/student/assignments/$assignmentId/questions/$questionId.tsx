@@ -273,6 +273,20 @@ function SubmitAnswerComponent() {
             {question.answer !== undefined && (
               <p>Correct answer: {question.answer}</p>
             )}
+            {/* Issue #118: after submission, the page shows the
+                solution breakdown below the correct answer. The
+                whitespace-pre-wrap class preserves the line breaks
+                between the numbered steps. An empty breakdown shows
+                no heading or block. */}
+            {question.breakdown &&
+              question.breakdown.trim().length > 0 && (
+                <>
+                  <h4>Solution breakdown</h4>
+                  <p className="whitespace-pre-wrap">
+                    {question.breakdown}
+                  </p>
+                </>
+              )}
             <Link
               to="/student/assignments/$assignmentId"
               params={{ assignmentId: String(question.assignmentId) }}
