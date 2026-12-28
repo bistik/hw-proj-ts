@@ -1,3 +1,5 @@
+import { MathContent } from "@/components/math-content";
+
 type AnswerCardProps = {
   /** Zero-based position of the question in the assignment. */
   position: number;
@@ -42,17 +44,17 @@ export default function AnswerCard({
       <div className="card-body">
         <p>
           <span className="font-bold">Question: </span>
-          {questionText}
+          <MathContent content={questionText} />
         </p>
         {studentAnswer !== null && (
           <p>
             <span className="font-bold">Student answer: </span>
-            {studentAnswer}
+            <MathContent content={studentAnswer} />
           </p>
         )}
         <p>
           <span className="font-bold">Correct answer: </span>
-          {correctAnswer}
+          <MathContent content={correctAnswer} />
         </p>
         {gradable && studentAnswer !== null && (
           <div className="card-actions justify-end">
