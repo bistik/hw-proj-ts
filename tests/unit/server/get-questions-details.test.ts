@@ -4,6 +4,7 @@ import {
   seedAssignment,
   seedCourse,
   seedMultipleChoiceQuestion,
+  seedMultipleChoiceQuestionWithoutCorrectOption,
   seedQuestion,
   seedUser,
 } from "../helpers/db";
@@ -26,10 +27,12 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 describe("getQuestions row details (issue #120)", () => {
-  beforeAll(createQuestionsTables);
+  beforeAll(async () => {
+    await createQuestionsTables();
+    await seedUser("author-120");
+  });
 
   it("returns the correct option letter for a multiple-choice question", async () => {
-    await seedUser("author-120");
     await seedCourse(12000, "author-120");
     await seedAssignment(12001, 12000);
 
@@ -70,5 +73,29 @@ describe("getQuestions row details (issue #120)", () => {
 
     expect(multipleChoice?.answer).toBe("Three");
     expect(multipleChoice?.correctOptionLetter).toBe("C");
+  });
+
+  it("falls back to matching the answer text when no option is marked correct", async () => {
+    await seedCourse(12002, "author-120");
+    await seedAssignment(12003, 12002);
+
+    const multipleChoiceId = await seedMultipleChoiceQuestionWithoutCorrectOption(
+      12003,
+      "Pick the second option",
+      ["Alpha", "Beta", "Gamma"],
+      "Beta",
+      0,
+    );
+
+    const fn = await loadServerFnStub(
+      "@/server/questions/get-questions.ts",
+      "getQuestions",
+    );
+    const response = await executeServerFn(fn, 12003);
+    const rows = response.result as Array<Record<string, unknown>>;
+    const row = rows.find((candidate) => candidate.id === multipleChoiceId);
+
+    expect(response.error).toBeUndefined();
+    expect(row?.correctOptionLetter).toBe("B");
   });
 });

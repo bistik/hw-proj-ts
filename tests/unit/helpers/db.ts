@@ -204,6 +204,34 @@ export async function seedMultipleChoiceQuestion(
   return questionId;
 }
 
+/**
+ * Adds one multiple-choice questions row whose options all have
+ * isCorrect = false (PR #124 review). The stored answer names the option
+ * text that supplies the option letter through the fallback branch.
+ */
+export async function seedMultipleChoiceQuestionWithoutCorrectOption(
+  assignmentId: number,
+  questionText: string,
+  optionTexts: string[],
+  answer: string,
+  position: number,
+): Promise<number> {
+  const rows = (await db.all(sql`INSERT INTO \`questions\` (
+    \`question_text\`, \`assignment_id\`, \`answer\`, \`position\`, \`question_type\`, \`created_at\`, \`updated_at\`
+  ) VALUES (${questionText}, ${assignmentId}, ${answer}, ${position}, 'multiple_choice', 0, 0)
+  RETURNING \`id\``)) as Array<{ id: number }>;
+  const questionId = rows[0]!.id;
+
+  let optionPosition = 0;
+  for (const optionText of optionTexts) {
+    await db.run(sql`INSERT INTO \`question_options\` (
+      \`question_id\`, \`option_text\`, \`position\`, \`is_correct\`, \`created_at\`, \`updated_at\`
+    ) VALUES (${questionId}, ${optionText}, ${optionPosition}, 0, 0, 0)`);
+    optionPosition += 1;
+  }
+  return questionId;
+}
+
 /** Reads the question_type of one questions row (issue #114). */
 export async function getQuestionType(
   questionId: number,

@@ -5,7 +5,7 @@ import {
   questionOptionsTable,
   questionsTable,
 } from "../schema";
-import { and, asc, eq, gt, lt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 
 /**
  * Returns the answer letter for one multiple-choice question (issue
@@ -13,19 +13,10 @@ import { and, asc, eq, gt, lt } from "drizzle-orm";
  * order. When no option is marked correct, the option that matches the
  * stored answer text supplies the letter.
  */
-async function dbGetCorrectOptionLetter(
-  questionId: number,
+function getCorrectOptionLetter(
+  options: Array<{ optionText: string; isCorrect: boolean }>,
   answer: string,
-): Promise<string | null> {
-  const options = await db
-    .select({
-      optionText: questionOptionsTable.optionText,
-      isCorrect: questionOptionsTable.isCorrect,
-    })
-    .from(questionOptionsTable)
-    .where(eq(questionOptionsTable.questionId, questionId))
-    .orderBy(asc(questionOptionsTable.position));
-
+): string | null {
   let correctIndex = options.findIndex((option) => option.isCorrect);
   if (correctIndex === -1) {
     const trimmedAnswer = answer.trim();
@@ -44,18 +35,51 @@ export async function dbGetQuestionsByAssignment(assignmentId: number) {
     .where(eq(questionsTable.assignmentId, assignmentId))
     .orderBy(asc(questionsTable.position));
 
-  return Promise.all(
-    questions.map(async (question) => ({
-      ...question,
-      // Issue #120: the author Questions tab shows the correct option
-      // letter for a multiple-choice question. Only the letter leaves
-      // this read; the options stay out of the response.
-      correctOptionLetter:
-        question.questionType === "multiple_choice"
-          ? await dbGetCorrectOptionLetter(question.id, question.answer)
-          : null,
-    })),
-  );
+  // Load the options of every multiple-choice question in one query
+  // (PR #124 review), then group them in memory by question id.
+  const multipleChoiceIds = questions
+    .filter((question) => question.questionType === "multiple_choice")
+    .map((question) => question.id);
+  const optionsByQuestionId = new Map<
+    number,
+    Array<{ optionText: string; isCorrect: boolean }>
+  >();
+  if (multipleChoiceIds.length > 0) {
+    const optionRows = await db
+      .select({
+        questionId: questionOptionsTable.questionId,
+        optionText: questionOptionsTable.optionText,
+        isCorrect: questionOptionsTable.isCorrect,
+      })
+      .from(questionOptionsTable)
+      .where(inArray(questionOptionsTable.questionId, multipleChoiceIds))
+      .orderBy(
+        asc(questionOptionsTable.questionId),
+        asc(questionOptionsTable.position),
+      );
+    for (const option of optionRows) {
+      const options = optionsByQuestionId.get(option.questionId);
+      if (options) {
+        options.push(option);
+      } else {
+        optionsByQuestionId.set(option.questionId, [option]);
+      }
+    }
+  }
+
+  return questions.map((question) => ({
+    ...question,
+    // Issue #120: the author Questions tab shows the correct option
+    // letter for a multiple-choice question. Only the letter leaves
+    // this read; the options stay out of the response.
+    correctOptionLetter:
+      question.questionType === "multiple_choice"
+        ? getCorrectOptionLetter(
+            optionsByQuestionId.get(question.id) ?? [],
+            question.answer,
+          )
+        : null,
+  }));
 }
 
 export async function dbGetQuestionByIdAndAuthor(

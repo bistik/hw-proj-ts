@@ -120,16 +120,17 @@ function AuthorQuestionRow({
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const hasBreakdown = (breakdown?.trim().length ?? 0) > 0;
-  const displayedAnswer = correctOptionLetter
-    ? `${correctOptionLetter}. ${answer}`
-    : answer;
   return (
     <li key={questionId} className="flex flex-col items-start gap-2">
       <div>
         <span>{questionNumber}.</span>{" "}
         <MathContent content={decodeHTML(questionText)} />
       </div>
-      <div>Answer: {displayedAnswer}</div>
+      <div>
+        Answer:{" "}
+        {correctOptionLetter ? `${correctOptionLetter}. ` : null}
+        <MathContent content={answer} />
+      </div>
       <div>Breakdown: {hasBreakdown ? "Yes" : "No"}</div>
       <div className="mt-1 flex items-center gap-2">
         <Link
