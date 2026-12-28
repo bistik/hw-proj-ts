@@ -110,6 +110,29 @@ describe("buildQuestionPrompt multiple choice (issue #116)", () => {
     expect(text).toMatch(/in order|ordered/);
   });
 
+  it("asks to vary the correct option index when generating more than one question", () => {
+    const system = buildQuestionPrompt(multipleChoiceInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).toContain("never in the same option index");
+    expect(text).toContain("option 1");
+    expect(text).toContain("more than one question");
+  });
+
+  it("does not ask to vary the correct option index for a single question", () => {
+    const system = buildQuestionPrompt({
+      ...multipleChoiceInput,
+      count: 1,
+    })[0]!;
+    const text = normalize(system.content);
+    expect(text).not.toContain("never in the same option index");
+  });
+
+  it("does not add the multiple-choice instruction for free text", () => {
+    const system = buildQuestionPrompt({ ...input, count: 5 })[0]!;
+    const text = normalize(system.content);
+    expect(text).not.toContain("never in the same option index");
+  });
+
   it("keeps the injection guard for multiple choice", () => {
     const system = buildQuestionPrompt(multipleChoiceInput)[0]!;
     const text = normalize(system.content);

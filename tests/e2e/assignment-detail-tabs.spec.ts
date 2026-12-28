@@ -5,6 +5,7 @@ import {
   seedAssignments,
   seedCourse,
   seedQuestions,
+  setAssignmentExample,
 } from "./helpers/db";
 import { TEST_USER } from "./test-user";
 
@@ -236,5 +237,30 @@ test.describe("assignment detail page tabs (issue #70)", () => {
     await expect(numberSelect).toBeEnabled();
     await expect(filterTextarea).toBeEnabled();
     await expect(generateButton).toBeEnabled();
+  });
+
+  test("the AI questions tab preserves line breaks in the example", async ({
+    page,
+  }) => {
+    const { assignmentId } = await seedAssignmentForAuthor(
+      "Multiline example assignment",
+    );
+    const example = "First line\nSecond line\n\nThird line";
+    await setAssignmentExample(assignmentId, example);
+
+    await loginViaUi(page);
+    await page.goto(`/assignments/${assignmentId}?tab=ai-questions`);
+    await page.waitForLoadState("networkidle");
+
+    const exampleParagraph = page.locator("p.whitespace-pre-wrap");
+    await expect(exampleParagraph).toBeVisible();
+    await expect(exampleParagraph).toHaveCSS("white-space", "pre-wrap");
+    await expect
+      .poll(() =>
+        exampleParagraph.evaluate(
+          (element) => (element as HTMLElement).innerText,
+        ),
+      )
+      .toBe(example);
   });
 });

@@ -468,7 +468,7 @@ function AssignmentDetailComponent() {
                   to learn from, so the generate button stays disabled
                   and this text tells the author what to do next. The
                   server fn rejects the request as well. */}
-              <p>
+              <p className="whitespace-pre-wrap">
                 {assignment.example ??
                   "No example yet. Add an example on the Edit assignment page first."}
               </p>

@@ -5,7 +5,7 @@ import * as llmModule from "@/lib/ai/llm";
 // generateBreakdownWithLlm exists in src/lib/ai/llm.ts. The contract:
 // - The fn wraps the OpenAI SDK chat completions API like
 //   generateQuestionsWithLlm: OPENCODE_API_KEY, OPENCODE_MODEL,
-//   OPENCODE_BASE_URL, the 30-second timeout, no retries, the custom
+//   OPENCODE_BASE_URL, the 45-second timeout, no retries, the custom
 //   user agent, and the x-opencode-session header.
 // - The fn returns the plain text breakdown and keeps its line breaks.
 // - An empty or whitespace-only response is rejected.
