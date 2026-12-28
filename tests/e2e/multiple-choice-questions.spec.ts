@@ -32,7 +32,7 @@ import { OTHER_USER, TEST_USER } from "./test-user";
 // - The database keeps the options in position order, with the correct
 //   flag on the single correct option.
 // - On the student question page the options render as radio buttons in
-//   order, labelled "A. <text>", "B. <text>", ... The stored answer is the
+//   order, labelled with the option text only. The stored answer is the
 //   selected option's text.
 // - Auto-check grades a multiple-choice answer by its correct option.
 // - After submission the student sees "Your answer: <text>" and
@@ -319,14 +319,14 @@ test.describe("multiple-choice questions (issue #114)", () => {
       page.getByRole("heading", { name: "1 + 1 = ?" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("radio", { name: "A. One", exact: true }),
+      page.getByRole("radio", { name: "One", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("radio", { name: "C. Three", exact: true }),
+      page.getByRole("radio", { name: "Three", exact: true }),
     ).toBeVisible();
 
     const correctChoice = page.getByRole("radio", {
-      name: "B. Two",
+      name: "Two",
       exact: true,
     });
     await correctChoice.check();
@@ -341,7 +341,7 @@ test.describe("multiple-choice questions (issue #114)", () => {
       page.getByRole("heading", { name: "What is the sky color?" }),
     ).toBeVisible();
     await page
-      .getByRole("radio", { name: "A. Red", exact: true })
+      .getByRole("radio", { name: "Red", exact: true })
       .check();
     await page.getByRole("button", { name: "Submit answer" }).click();
 
