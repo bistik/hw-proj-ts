@@ -368,8 +368,7 @@ function SubmitAnswerComponent() {
             <form.Field name="answer">
               {(field) =>
                 question.questionType === "multiple_choice" ? (
-                  <fieldset className="fieldset">
-                    <legend className="fieldset-legend">Answer</legend>
+                  <fieldset className="fieldset mb-8">
                     {(question.options ?? []).map((option, index) => {
                       return (
                         <label
@@ -385,7 +384,7 @@ function SubmitAnswerComponent() {
                             onBlur={() => field.handleBlur()}
                             onChange={() => field.handleChange(option.optionText)}
                           />
-                          <span className="text-[1.3em]">
+                          <span className="text-[1.5em]">
                             <MathContent content={option.optionText} />
                           </span>
                         </label>
