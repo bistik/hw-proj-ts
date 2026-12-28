@@ -368,7 +368,7 @@ function SubmitAnswerComponent() {
             <form.Field name="answer">
               {(field) =>
                 question.questionType === "multiple_choice" ? (
-                  <fieldset className="fieldset mb-8">
+                  <fieldset className="fieldset my-8">
                     {(question.options ?? []).map((option, index) => {
                       return (
                         <label
