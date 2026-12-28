@@ -45,6 +45,11 @@ export function buildQuestionPrompt(
             "Each question must have at least two options, and each option must have optionText and isCorrect.",
             "Each question must have exactly one correct option.",
             "All option texts in a question must be unique.",
+            ...(input.count > 1
+              ? [
+                  "When you generate more than one question, always make sure the correct answer is never in the same option index for every question (for example, do not always put it in option 1).",
+                ]
+              : []),
             'Answer with JSON only, in this exact shape:',
             '{"questions":[{"questionText":"...","options":[{"optionText":"...","isCorrect":true},{"optionText":"...","isCorrect":false}]}]}',
           ].join(" ")

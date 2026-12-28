@@ -16,9 +16,11 @@ const LLM_DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
 const LLM_USER_AGENT = "hw-proj-ts/1.0";
 // The SDK defaults hold one request for up to 10 minutes and retry it
 // twice, so one failed generate could block the author's request for
-// half an hour (PR #80 review). The call gives up after 30 seconds and
-// never retries: the author can press Generate again.
-const LLM_TIMEOUT_MS = 30_000;
+// half an hour (PR #80 review). The calls never retry: the author can
+// press Generate again. Question generation gives up after 30 seconds;
+// breakdown generation gets 45 seconds because its answer is longer.
+const LLM_QUESTIONS_TIMEOUT_MS = 30_000;
+const LLM_BREAKDOWN_TIMEOUT_MS = 45_000;
 
 // The model answers with JSON in this shape (see buildQuestionPrompt).
 // An empty questionText or answer makes the item unusable, so both must
@@ -144,7 +146,7 @@ export async function generateQuestionsWithLlm(
     baseURL,
     // PR #80 review: a failed generate must fail fast, not hold the
     // request through the SDK's 10-minute default and two retries.
-    timeout: LLM_TIMEOUT_MS,
+    timeout: LLM_QUESTIONS_TIMEOUT_MS,
     maxRetries: 0,
     defaultHeaders: {
       "User-Agent": LLM_USER_AGENT,
@@ -183,10 +185,11 @@ export async function generateQuestionsWithLlm(
  * the plain text solution breakdown (issue #118).
  *
  * The function uses the same gateway settings as generateQuestionsWithLlm:
- * OPENCODE_API_KEY, the 30-second timeout, no retries, the custom user
- * agent, and the x-opencode-session header. A missing key throws before
- * any request. An empty or whitespace-only answer is rejected, and the
- * returned text is bounded to the 20000-character form maximum.
+ * OPENCODE_API_KEY, no retries, the custom user agent, and the
+ * x-opencode-session header. It uses a 45-second timeout. A missing key
+ * throws before any request. An empty or whitespace-only answer is
+ * rejected, and the returned text is bounded to the 20000-character form
+ * maximum.
  */
 export async function generateBreakdownWithLlm(
   messages: ChatMessage[],
@@ -203,7 +206,7 @@ export async function generateBreakdownWithLlm(
   const client = new OpenAI({
     apiKey,
     baseURL,
-    timeout: LLM_TIMEOUT_MS,
+    timeout: LLM_BREAKDOWN_TIMEOUT_MS,
     maxRetries: 0,
     defaultHeaders: {
       "User-Agent": LLM_USER_AGENT,
