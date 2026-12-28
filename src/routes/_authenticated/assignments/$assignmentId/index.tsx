@@ -104,16 +104,31 @@ function AuthorQuestionRow({
   questionId,
   assignmentId,
   questionText,
+  questionNumber,
+  answer,
+  correctOptionLetter,
+  breakdown,
 }: {
   questionId: number;
   assignmentId: number;
   questionText: string;
+  questionNumber: number;
+  answer: string;
+  correctOptionLetter: string | null;
+  breakdown: string | null;
 }) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const hasBreakdown = (breakdown?.trim().length ?? 0) > 0;
+  const displayedAnswer = correctOptionLetter
+    ? `${correctOptionLetter}. ${answer}`
+    : answer;
   return (
     <li key={questionId}>
-      <MathContent content={decodeHTML(questionText)} />
+      <span>{questionNumber}.</span>{" "}
+      <MathContent content={decodeHTML(questionText)} />{" "}
+      <span>Answer: {displayedAnswer}</span>{" "}
+      <span>Breakdown: {hasBreakdown ? "Yes" : "No"}</span>
       <Link
         to="/assignments/$assignmentId/questions/$questionId/edit"
         className="link ml-2"
@@ -336,13 +351,17 @@ function AssignmentDetailComponent() {
           <h2>Questions</h2>
           {questions.length > 0 ? (
             <ul className="flex flex-col space-y-2">
-              {questions.map((question) => {
+              {questions.map((question, index) => {
                 return (
                   <AuthorQuestionRow
                     key={question.id}
                     questionId={question.id}
                     assignmentId={assignment.id}
                     questionText={question.questionText}
+                    questionNumber={index + 1}
+                    answer={question.answer}
+                    correctOptionLetter={question.correctOptionLetter}
+                    breakdown={question.breakdown}
                   />
                 );
               })}

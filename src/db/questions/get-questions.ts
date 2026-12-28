@@ -7,12 +7,55 @@ import {
 } from "../schema";
 import { and, asc, eq, gt, lt } from "drizzle-orm";
 
+/**
+ * Returns the answer letter for one multiple-choice question (issue
+ * #120). The letter comes from the correct option's position in display
+ * order. When no option is marked correct, the option that matches the
+ * stored answer text supplies the letter.
+ */
+async function dbGetCorrectOptionLetter(
+  questionId: number,
+  answer: string,
+): Promise<string | null> {
+  const options = await db
+    .select({
+      optionText: questionOptionsTable.optionText,
+      isCorrect: questionOptionsTable.isCorrect,
+    })
+    .from(questionOptionsTable)
+    .where(eq(questionOptionsTable.questionId, questionId))
+    .orderBy(asc(questionOptionsTable.position));
+
+  let correctIndex = options.findIndex((option) => option.isCorrect);
+  if (correctIndex === -1) {
+    const trimmedAnswer = answer.trim();
+    correctIndex = options.findIndex(
+      (option) => option.optionText.trim() === trimmedAnswer,
+    );
+  }
+  if (correctIndex === -1) return null;
+  return String.fromCharCode(65 + correctIndex);
+}
+
 export async function dbGetQuestionsByAssignment(assignmentId: number) {
-  return db
+  const questions = await db
     .select()
     .from(questionsTable)
     .where(eq(questionsTable.assignmentId, assignmentId))
     .orderBy(asc(questionsTable.position));
+
+  return Promise.all(
+    questions.map(async (question) => ({
+      ...question,
+      // Issue #120: the author Questions tab shows the correct option
+      // letter for a multiple-choice question. Only the letter leaves
+      // this read; the options stay out of the response.
+      correctOptionLetter:
+        question.questionType === "multiple_choice"
+          ? await dbGetCorrectOptionLetter(question.id, question.answer)
+          : null,
+    })),
+  );
 }
 
 export async function dbGetQuestionByIdAndAuthor(
