@@ -368,7 +368,7 @@ function SubmitAnswerComponent() {
             <form.Field name="answer">
               {(field) =>
                 question.questionType === "multiple_choice" ? (
-                  <fieldset className="fieldset my-8 flex flex-col gap-4">
+                  <fieldset className="fieldset my-8 flex flex-col gap-6">
                     {(question.options ?? []).map((option, index) => {
                       return (
                         <label
