@@ -25,6 +25,8 @@ import {
 import { useState } from "react";
 import ConfirmModal from "@/components/confirm-modal";
 import FormErrorAlert from "@/components/form-error-alert";
+import { MathContent } from "@/components/math-content";
+import { decodeHTML } from "entities";
 import z from "zod";
 
 // Issue #70: the author's assignment detail page splits into three tabs.
@@ -111,7 +113,7 @@ function AuthorQuestionRow({
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
     <li key={questionId}>
-      {questionText}
+      <MathContent content={decodeHTML(questionText)} />
       <Link
         to="/assignments/$assignmentId/questions/$questionId/edit"
         className="link ml-2"

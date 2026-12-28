@@ -1,5 +1,6 @@
 import ConfirmModal from "@/components/confirm-modal";
 import FormErrorAlert from "@/components/form-error-alert";
+import { MathContent } from "@/components/math-content";
 import ScoreModal from "@/components/score-modal";
 import { SubmitButton } from "@/components/submit-button";
 import { TextField } from "@/components/text-field";
@@ -271,12 +272,17 @@ function SubmitAnswerComponent() {
         {isSubmitted ? (
           <div className="mt-4 w-full max-w-md space-y-4">
             <h3 className="text-3xl">
-              {decodeHTML(question.questionText)}
+              <MathContent content={decodeHTML(question.questionText)} />
             </h3>
             <p>
-              {currentAnswer
-                ? `Your answer: ${currentAnswer.answer}`
-                : "No answer submitted"}
+              {currentAnswer ? (
+                <>
+                  Your answer:{" "}
+                  <MathContent content={currentAnswer.answer} />
+                </>
+              ) : (
+                "No answer submitted"
+              )}
             </p>
             {/* Issue #104: after the student submitted the assignment,
                 the page shows the question's correct answer below the
@@ -286,7 +292,9 @@ function SubmitAnswerComponent() {
                 form. One text node, like the "Your answer:" line above,
                 so getByText finds the whole line. */}
             {question.answer !== undefined && (
-              <p>Correct answer: {question.answer}</p>
+              <p>
+                Correct answer: <MathContent content={question.answer} />
+              </p>
             )}
             {/* Issue #118: after submission, an incorrect answer gets a
                 toggle link below the correct answer. The breakdown
@@ -294,7 +302,9 @@ function SubmitAnswerComponent() {
                 whitespace-pre-wrap class preserves its line breaks. A
                 correct answer hides the breakdown, and an empty
                 breakdown shows no link or block. */}
-            {showBreakdown && question.breakdown !== undefined && (
+            {showBreakdown &&
+              question.breakdown !== undefined &&
+              question.breakdown !== null && (
               <div className="space-y-2">
                 <button
                   type="button"
@@ -305,9 +315,9 @@ function SubmitAnswerComponent() {
                   Solution step-by-step
                 </button>
                 {solutionOpen && (
-                  <p className="whitespace-pre-wrap">
-                    {question.breakdown}
-                  </p>
+                  <div className="whitespace-pre-wrap">
+                    <MathContent content={question.breakdown} />
+                  </div>
                 )}
               </div>
             )}
@@ -329,7 +339,7 @@ function SubmitAnswerComponent() {
           >
             <div className="mt-4">
               <h3 className="text-3xl">
-                {decodeHTML(question.questionText)}
+                <MathContent content={decodeHTML(question.questionText)} />
               </h3>
             </div>
             <form.Subscribe selector={(s) => s.errors}>
@@ -377,7 +387,8 @@ function SubmitAnswerComponent() {
                             onChange={() => field.handleChange(option.optionText)}
                           />
                           <span>
-                            {letter}. {option.optionText}
+                            {letter}.{" "}
+                            <MathContent content={option.optionText} />
                           </span>
                         </label>
                       );
