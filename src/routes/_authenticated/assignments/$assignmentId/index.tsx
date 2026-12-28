@@ -124,28 +124,32 @@ function AuthorQuestionRow({
     ? `${correctOptionLetter}. ${answer}`
     : answer;
   return (
-    <li key={questionId}>
-      <span>{questionNumber}.</span>{" "}
-      <MathContent content={decodeHTML(questionText)} />{" "}
-      <span>Answer: {displayedAnswer}</span>{" "}
-      <span>Breakdown: {hasBreakdown ? "Yes" : "No"}</span>
-      <Link
-        to="/assignments/$assignmentId/questions/$questionId/edit"
-        className="link ml-2"
-        params={{
-          questionId: String(questionId),
-          assignmentId: String(assignmentId),
-        }}
-      >
-        Edit question
-      </Link>
-      <button
-        type="button"
-        className="btn btn-error btn-sm ml-2"
-        onClick={() => setDeleteOpen(true)}
-      >
-        Delete question
-      </button>
+    <li key={questionId} className="flex flex-col items-start gap-2">
+      <div>
+        <span>{questionNumber}.</span>{" "}
+        <MathContent content={decodeHTML(questionText)} />
+      </div>
+      <div>Answer: {displayedAnswer}</div>
+      <div>Breakdown: {hasBreakdown ? "Yes" : "No"}</div>
+      <div className="mt-1 flex items-center gap-2">
+        <Link
+          to="/assignments/$assignmentId/questions/$questionId/edit"
+          className="link"
+          params={{
+            questionId: String(questionId),
+            assignmentId: String(assignmentId),
+          }}
+        >
+          Edit question
+        </Link>
+        <button
+          type="button"
+          className="btn btn-error btn-sm"
+          onClick={() => setDeleteOpen(true)}
+        >
+          Delete question
+        </button>
+      </div>
       {/* The modal renders only while a delete is pending, so the page
           holds at most one ConfirmModal dialog: two rows never leave two
           closed .modal-box elements in the DOM at the same time. */}
@@ -350,7 +354,7 @@ function AssignmentDetailComponent() {
               the DOM for readers on the Add question tab. */}
           <h2>Questions</h2>
           {questions.length > 0 ? (
-            <ul className="flex flex-col space-y-2">
+            <ul className="flex flex-col gap-8">
               {questions.map((question, index) => {
                 return (
                   <AuthorQuestionRow
