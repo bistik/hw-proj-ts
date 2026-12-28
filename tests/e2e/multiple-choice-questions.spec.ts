@@ -166,6 +166,38 @@ test.describe("multiple-choice questions (issue #114)", () => {
     expect(await getQuestionOptions(questionId)).toEqual([]);
   });
 
+  test("the edit page prefills the question type on direct load", async ({
+    page,
+  }) => {
+    const { assignmentId } = await seedAuthorCourseWithAssignment(page);
+    const questionId = await seedMultipleChoiceQuestion(
+      assignmentId,
+      "Direct-load multiple-choice question",
+      [
+        { optionText: "One", isCorrect: false },
+        { optionText: "Two", isCorrect: true },
+      ],
+      0,
+    );
+
+    await loginViaUi(page);
+    await page.goto(
+      `/assignments/${assignmentId}/questions/${questionId}/edit`,
+    );
+    await page.waitForLoadState("networkidle");
+
+    const questionType = fieldWithLegend(page, "Question type").locator(
+      "select",
+    );
+    await expect(questionType).toHaveValue("multiple_choice");
+    await expect(page.getByLabel("Option 1", { exact: true })).toHaveValue(
+      "One",
+    );
+    await expect(page.getByLabel("Option 2", { exact: true })).toHaveValue(
+      "Two",
+    );
+  });
+
   test("the author edits the options and the correct option", async ({
     page,
   }) => {
