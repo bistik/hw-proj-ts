@@ -100,6 +100,10 @@ export const Route = createFileRoute(
  * and the row disappears. While the delete runs, the ConfirmModal keeps
  * the Okay button disabled and shows its spinner.
  */
+function questionTypeLabel(questionType: string): string {
+  return questionType === "multiple_choice" ? "Multiple choice" : "Free text";
+}
+
 function AuthorQuestionRow({
   questionId,
   assignmentId,
@@ -107,6 +111,7 @@ function AuthorQuestionRow({
   questionNumber,
   answer,
   correctOptionLetter,
+  questionType,
   breakdown,
 }: {
   questionId: number;
@@ -115,6 +120,7 @@ function AuthorQuestionRow({
   questionNumber: number;
   answer: string;
   correctOptionLetter: string | null;
+  questionType: string;
   breakdown: string | null;
 }) {
   const router = useRouter();
@@ -131,7 +137,12 @@ function AuthorQuestionRow({
         {correctOptionLetter ? `${correctOptionLetter}. ` : null}
         <MathContent content={answer} />
       </div>
-      <div>Breakdown: {hasBreakdown ? "Yes" : "No"}</div>
+      <div>
+        Question type: {questionTypeLabel(questionType)}{" "}
+        <span className="ml-4">
+          Breakdown: {hasBreakdown ? "Yes" : "No"}
+        </span>
+      </div>
       <div className="mt-1 flex items-center gap-2">
         <Link
           to="/assignments/$assignmentId/questions/$questionId/edit"
@@ -366,6 +377,7 @@ function AssignmentDetailComponent() {
                     questionNumber={index + 1}
                     answer={question.answer}
                     correctOptionLetter={question.correctOptionLetter}
+                    questionType={question.questionType}
                     breakdown={question.breakdown}
                   />
                 );

@@ -45,8 +45,21 @@ function getBreakdownInput(values: z.input<typeof questionUpdateFormSchema>) {
   };
 }
 
+type Question = NonNullable<Awaited<ReturnType<typeof getQuestion>>>;
+
 function RouteComponent() {
   const { question } = Route.useLoaderData();
+  // Key the form by the loaded question, so a question change remounts
+  // the form with fresh defaultValues instead of keeping stale values.
+  return (
+    <QuestionEditForm
+      key={`${question.id}:${question.questionType}`}
+      question={question}
+    />
+  );
+}
+
+function QuestionEditForm({ question }: { question: Question }) {
   const { assignmentId } = Route.useParams();
   const navigate = useNavigate();
   const [isGenerating, setIsGenerating] = useState(false);
