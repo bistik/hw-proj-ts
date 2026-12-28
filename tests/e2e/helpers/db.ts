@@ -245,6 +245,20 @@ export async function seedAssignments(
 }
 
 /**
+ * Sets an assignment's example text directly in the e2e database.
+ * Specs use this to seed multiline examples without the edit form.
+ */
+export async function setAssignmentExample(
+  assignmentId: number,
+  example: string,
+): Promise<void> {
+  await client.execute({
+    sql: "UPDATE assignments SET example = ? WHERE id = ?",
+    args: [example, assignmentId],
+  });
+}
+
+/**
  * Clears an assignment's example (sets it to NULL). For specs that pin
  * the no-example UI: the AI questions tab disables the generate form
  * until the assignment has an example (PR #80 review).
