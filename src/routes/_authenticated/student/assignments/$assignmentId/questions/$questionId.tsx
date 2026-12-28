@@ -371,7 +371,6 @@ function SubmitAnswerComponent() {
                   <fieldset className="fieldset">
                     <legend className="fieldset-legend">Answer</legend>
                     {(question.options ?? []).map((option, index) => {
-                      const letter = String.fromCharCode(65 + index);
                       return (
                         <label
                           key={`${index}-${option.optionText}`}
@@ -386,8 +385,7 @@ function SubmitAnswerComponent() {
                             onBlur={() => field.handleBlur()}
                             onChange={() => field.handleChange(option.optionText)}
                           />
-                          <span>
-                            {letter}.{" "}
+                          <span className="text-[1.3em]">
                             <MathContent content={option.optionText} />
                           </span>
                         </label>
