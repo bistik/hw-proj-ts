@@ -13,6 +13,8 @@ import { TEST_USER } from "./test-user";
 // edit/delete actions. Each row must also show:
 // - its number based on list order (1, 2, ...),
 // - the stored answer, with a letter for multiple-choice questions,
+// - its question type ("Free text" or "Multiple choice") on the
+//   breakdown line,
 // - whether a solution breakdown exists ("Yes" for non-empty trimmed
 //   text, "No" for null, empty, or whitespace only).
 //
@@ -98,14 +100,19 @@ test.describe("assignment Questions tab row details (issue #120)", () => {
     expect(secondBox).not.toBeNull();
     expect(secondBox!.y).toBeGreaterThan(firstBox!.y);
 
-    // Free-text row: stored answer and a non-empty breakdown.
+    // Free-text row: stored answer, question type, and a non-empty
+    // breakdown on the same line.
     await expect(firstRow).toContainText(/Answer:\s*Paris/);
-    await expect(firstRow).toContainText(/Breakdown:\s*Yes/);
+    await expect(firstRow).toContainText(
+      /Question type:\s*Free text\s+Breakdown:\s*Yes/,
+    );
 
     // Multiple-choice row: correct option letter B plus the answer text,
-    // and no breakdown.
+    // question type, and no breakdown.
     await expect(secondRow).toContainText(/Answer:\s*B\.\s*Two/);
-    await expect(secondRow).toContainText(/Breakdown:\s*No/);
+    await expect(secondRow).toContainText(
+      /Question type:\s*Multiple choice\s+Breakdown:\s*No/,
+    );
 
     // Existing actions stay on every row.
     for (const row of [firstRow, secondRow]) {
@@ -136,6 +143,8 @@ test.describe("assignment Questions tab row details (issue #120)", () => {
     const row = rowWithText(page, questionText);
     await expect(row).toBeVisible();
     await expect(row).toContainText(/Answer:\s*Visible answer/);
-    await expect(row).toContainText(/Breakdown:\s*No/);
+    await expect(row).toContainText(
+      /Question type:\s*Free text\s+Breakdown:\s*No/,
+    );
   });
 });
