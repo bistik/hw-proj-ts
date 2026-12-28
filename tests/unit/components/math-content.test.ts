@@ -88,6 +88,51 @@ describe("MathContent (issue #121)", () => {
     expect(hasRenderedMath(html)).toBe(false);
   });
 
+  it("keeps plain text comparison operators", async () => {
+    const html = await renderMathContent("If x<y and y>z, then x<z.");
+
+    expect(html).toContain("If x&lt;y and y&gt;z, then x&lt;z.");
+    expect(hasRenderedMath(html)).toBe(false);
+  });
+
+  it("keeps comparison operators after a variable", async () => {
+    const html = await renderMathContent("If a<b and c>d");
+
+    expect(html).toContain("If a&lt;b and c&gt;d");
+    expect(hasRenderedMath(html)).toBe(false);
+  });
+
+  it("keeps currency dollar signs as plain text", async () => {
+    const html = await renderMathContent("The price is $5 and $10.");
+
+    expect(html).toContain("The price is $5 and $10.");
+    expect(hasRenderedMath(html)).toBe(false);
+  });
+
+  it("keeps currency dollar signs on separate lines as plain text", async () => {
+    const html = await renderMathContent("The price is $5.\nThe cost is $10.");
+
+    expect(html).toContain("The price is $5.");
+    expect(html).toContain("The cost is $10.");
+    expect(hasRenderedMath(html)).toBe(false);
+  });
+
+  it("keeps an unpaired dollar sign as plain text", async () => {
+    const html = await renderMathContent("The cost is $5.");
+
+    expect(html).toContain("The cost is $5.");
+    expect(hasRenderedMath(html)).toBe(false);
+  });
+
+  it("keeps list markers inside multiline display math", async () => {
+    const html = await renderMathContent("$$\nx = 1\n- y = 2\n$$");
+
+    expect(hasRenderedMath(html)).toBe(true);
+    expect(hasDisplayMath(html)).toBe(true);
+    expect(html).not.toContain("katex-error");
+    expect(html).not.toContain("\\-");
+  });
+
   it("does not throw on invalid or incomplete math syntax", async () => {
     const html = await renderMathContent(
       String.raw`Broken $$T = \frac{12}{ and unmatched $x`,
