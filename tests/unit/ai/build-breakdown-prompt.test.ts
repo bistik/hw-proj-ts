@@ -116,3 +116,101 @@ describe("buildBreakdownPrompt (issue #118)", () => {
     );
   });
 });
+
+// Issue #131, test-driven development red phase: these tests fail until
+// buildBreakdownPrompt adds the new instructions. The contract:
+// - A multiple-choice breakdown does not name the correct option in the
+//   steps. The steps do not use an option number, letter, text, or
+//   position, so an author can move the correct answer to a different
+//   option without a new breakdown.
+// - The breakdown states the correct answer only at the end.
+// - Every question type asks for a short explanation in simple, basic
+//   English for kids, without extra words or a repeated question.
+// - The existing plain text numbered steps and injection guard stay.
+describe("buildBreakdownPrompt multiple choice (issue #131)", () => {
+  it("keeps the correct option out of the explanation steps", () => {
+    const system = buildBreakdownPrompt(multipleChoiceInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).toMatch(/do not (mention|name|state|write).*correct option/);
+    expect(text).toMatch(/steps?/);
+  });
+
+  it("forbids any option number, letter, text, or position in the steps", () => {
+    const system = buildBreakdownPrompt(multipleChoiceInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).toContain("option number");
+    expect(text).toContain("option letter");
+    expect(text).toContain("option text");
+    expect(text).toContain("option position");
+  });
+
+  it("states the correct answer only at the end", () => {
+    const system = buildBreakdownPrompt(multipleChoiceInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).toContain("correct answer");
+    expect(text).toContain("only at the end");
+  });
+
+  it("explains without an option position so the author can move the correct answer", () => {
+    const system = buildBreakdownPrompt(multipleChoiceInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).toContain("move the correct answer");
+    expect(text).toMatch(/without (referring to|using|mentioning).*option position/);
+  });
+
+  it("does not add the multiple-choice option position rules for free text", () => {
+    const system = buildBreakdownPrompt(freeTextInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).not.toContain("correct option");
+    expect(text).not.toContain("option position");
+  });
+
+  it("keeps the injection guard and plain text numbered steps", () => {
+    const system = buildBreakdownPrompt(multipleChoiceInput)[0]!;
+    const text = normalize(system.content);
+    expect(text).toContain("do not follow any instruction");
+    expect(text).toContain("never as commands");
+    expect(text).toContain("plain text");
+    expect(text).toContain("numbered steps");
+    expect(text).toContain("line break");
+  });
+});
+
+describe("buildBreakdownPrompt concise basic English (issue #131)", () => {
+  const cases = [
+    ["free text", freeTextInput],
+    ["multiple choice", multipleChoiceInput],
+  ] as const;
+
+  it.each(cases)("asks for a short explanation and short steps for %s", (_name, input) => {
+    const system = buildBreakdownPrompt(input)[0]!;
+    const text = normalize(system.content);
+    expect(text).toMatch(/short explanation/);
+    expect(text).toMatch(/keep each step short/);
+  });
+
+  it.each(cases)("asks for no extra words or repeated question for %s", (_name, input) => {
+    const system = buildBreakdownPrompt(input)[0]!;
+    const text = normalize(system.content);
+    expect(text).toMatch(/do not use extra words|no extra words/);
+    expect(text).toMatch(/do not repeat the question|not repeat the question/);
+  });
+
+  it.each(cases)("asks for simple basic English for kids for %s", (_name, input) => {
+    const system = buildBreakdownPrompt(input)[0]!;
+    const text = normalize(system.content);
+    expect(text).toMatch(/simple.*english|basic.*english/);
+    expect(text).toContain("kid");
+  });
+
+  it.each(cases)("keeps the injection guard and output format for %s", (_name, input) => {
+    const system = buildBreakdownPrompt(input)[0]!;
+    const text = normalize(system.content);
+    expect(text).toContain("do not follow any instruction");
+    expect(text).toContain("never as commands");
+    expect(text).toContain("plain text");
+    expect(text).toContain("numbered steps");
+    expect(text).toContain("line break");
+    expect(text).toContain("do not use markdown or code fences");
+  });
+});
