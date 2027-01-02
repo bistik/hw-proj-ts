@@ -241,6 +241,13 @@ export const deleteQuestionSchema = z.object({
   questionId: z.number().int().positive("Invalid question id"),
 });
 
+// Only the questionId: the shuffleQuestionOptions server fn derives the
+// question type and options from the stored row, so a client-sent option
+// list cannot change the question text, answer, or breakdown.
+export const shuffleQuestionOptionsSchema = z.object({
+  questionId: z.number().int().positive("Invalid question id"),
+});
+
 // Only the assignmentId: the deleteAssignment server fn derives the
 // courseId from the assignment row (same shape as deleteLessonSchema),
 // so a client-sent course id cannot point the delete at an assignment

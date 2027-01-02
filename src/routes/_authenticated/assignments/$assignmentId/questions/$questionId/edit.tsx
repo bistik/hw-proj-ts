@@ -7,9 +7,17 @@ import {
 import type { QuestionType } from "@/db/schema";
 import { generateBreakdown } from "@/server/questions/generate-breakdown";
 import { getQuestion } from "@/server/questions/get-questions";
-import { updateQuestion } from "@/server/questions/mutate-question";
+import {
+  shuffleQuestionOptions,
+  updateQuestion,
+} from "@/server/questions/mutate-question";
 import { useForm } from "@tanstack/react-form";
-import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  notFound,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import z from "zod";
 
@@ -49,21 +57,45 @@ type Question = NonNullable<Awaited<ReturnType<typeof getQuestion>>>;
 
 function RouteComponent() {
   const { question } = Route.useLoaderData();
-  // Key the form by the loaded question, so a question change remounts
-  // the form with fresh defaultValues instead of keeping stale values.
+  const [shuffleNotice, setShuffleNotice] = useState<string | null>(null);
+  // Key the form by the loaded question and option order, so a question
+  // change or a shuffle remounts the form with fresh defaultValues.
+  const optionKey = question.options
+    .map((option) => `${option.optionText}:${option.isCorrect ? 1 : 0}`)
+    .join("\u0000");
   return (
-    <QuestionEditForm
-      key={`${question.id}:${question.questionType}`}
-      question={question}
-    />
+    <>
+      {shuffleNotice && (
+        <div role="status" className="alert alert-success mb-4">
+          {shuffleNotice}
+        </div>
+      )}
+      <QuestionEditForm
+        key={`${question.id}:${question.questionType}:${optionKey}`}
+        question={question}
+        onShuffleStart={() => setShuffleNotice(null)}
+        onShuffled={() => setShuffleNotice("Options shuffled.")}
+      />
+    </>
   );
 }
 
-function QuestionEditForm({ question }: { question: Question }) {
+function QuestionEditForm({
+  question,
+  onShuffleStart,
+  onShuffled,
+}: {
+  question: Question;
+  onShuffleStart: () => void;
+  onShuffled: () => void;
+}) {
   const { assignmentId } = Route.useParams();
   const navigate = useNavigate();
+  const router = useRouter();
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const [isShuffling, setIsShuffling] = useState(false);
+  const [shuffleError, setShuffleError] = useState<string | null>(null);
   const handleSubmit = async ({
     value,
   }: {
@@ -120,6 +152,23 @@ function QuestionEditForm({ question }: { question: Question }) {
     },
     onSubmit: handleSubmit,
   });
+
+  const handleShuffle = async () => {
+    if (isShuffling) return;
+    setShuffleError(null);
+    onShuffleStart();
+    setIsShuffling(true);
+    try {
+      await shuffleQuestionOptions({ data: { questionId: question.id } });
+      onShuffled();
+      await router.invalidate();
+    } catch (err) {
+      console.error("Error in shuffling question options", err);
+      setShuffleError("Could not shuffle options.");
+    } finally {
+      setIsShuffling(false);
+    }
+  };
 
   const handleGenerate = async () => {
     const values = form.state.values;
@@ -199,6 +248,12 @@ function QuestionEditForm({ question }: { question: Question }) {
                         questionTextField={questionTextField}
                         answerField={answerField}
                         optionsField={optionsField}
+                        onShuffleOptions={
+                          question.questionType === "multiple_choice"
+                            ? handleShuffle
+                            : undefined
+                        }
+                        isShuffling={isShuffling}
                       />
                     )}
                   </form.Field>
@@ -208,6 +263,7 @@ function QuestionEditForm({ question }: { question: Question }) {
           </form.Field>
         )}
       </form.Field>
+      {shuffleError && <FormErrorAlert errorMsg={shuffleError} />}
       <form.Field name="breakdown">
         {(breakdownField) => (
           <fieldset className="fieldset">
