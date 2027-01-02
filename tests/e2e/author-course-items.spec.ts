@@ -5,6 +5,7 @@ import {
   seedCourse,
   seedCourseItems,
   seedLesson,
+  seedQuestions,
 } from "./helpers/db";
 import { TEST_USER } from "./test-user";
 
@@ -109,6 +110,48 @@ test.describe("author course details items", () => {
       await expect(card.locator(".card-title")).toBeVisible();
       await expect(card.locator(".card-title")).toContainText(itemTitle);
     }
+  });
+
+  test("assignment cards show the number of questions", async ({ page }) => {
+    const title = `Author question count course ${Date.now()}`;
+    const courseId = await seedCourse(TEST_USER.email, {
+      title,
+      description: "Course whose assignment cards show question counts.",
+    });
+    const lessonId = await seedLesson(courseId, {
+      title: "Author plain lesson",
+      content: "Content for e2e lesson Author plain lesson",
+    });
+    const [singleId, manyId, zeroId] = await seedAssignments(courseId, [
+      "Author one question assignment",
+      "Author three questions assignment",
+      "Author no questions assignment",
+    ]);
+    await seedQuestions(singleId, ["Single question"]);
+    await seedQuestions(manyId, ["Question one", "Question two", "Question three"]);
+    await seedCourseItems(courseId, [
+      { itemType: "lesson", itemId: lessonId, position: 0 },
+      { itemType: "assignment", itemId: singleId, position: 1 },
+      { itemType: "assignment", itemId: manyId, position: 2 },
+      { itemType: "assignment", itemId: zeroId, position: 3 },
+    ]);
+
+    await loginViaUi(page);
+    await page.goto(`/courses/${courseId}`);
+
+    const cardFor = (itemTitle: string) =>
+      page.locator(".card").filter({ hasText: itemTitle });
+    await expect(cardFor("Author one question assignment")).toContainText(
+      "1 question",
+    );
+    await expect(cardFor("Author three questions assignment")).toContainText(
+      "3 questions",
+    );
+    await expect(cardFor("Author no questions assignment")).toContainText(
+      "0 questions",
+    );
+    // Lesson cards do not show a question count.
+    await expect(cardFor("Author plain lesson")).not.toContainText("question");
   });
 
   test("move up and move down buttons follow the item's position", async ({

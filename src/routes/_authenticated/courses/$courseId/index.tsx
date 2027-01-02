@@ -297,6 +297,11 @@ function CourseDetailComponent() {
                 itemType={item.itemType}
                 itemId={item.id}
                 title={item.title}
+                questionCount={
+                  item.itemType === "assignment"
+                    ? item.questionCount
+                    : undefined
+                }
                 courseId={courseId}
                 isFirst={index === 0}
                 isLast={index === items.length - 1}

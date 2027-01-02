@@ -344,12 +344,20 @@ export const assignmentsRelations = relations(
       references: [coursesTable.id],
     }),
     submissions: many(assignmentSubmissionsTable),
+    questions: many(questionsTable),
   }),
 );
 
-export const questionsRelations = relations(questionsTable, ({ many }) => ({
-  options: many(questionOptionsTable),
-}));
+export const questionsRelations = relations(
+  questionsTable,
+  ({ one, many }) => ({
+    assignment: one(assignmentsTable, {
+      fields: [questionsTable.assignmentId],
+      references: [assignmentsTable.id],
+    }),
+    options: many(questionOptionsTable),
+  }),
+);
 
 export const questionOptionsRelations = relations(
   questionOptionsTable,
