@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import {
   dbCreateQuestion,
   dbDeleteQuestion,
+  dbShuffleQuestionOptions,
   dbUpdateQuestion,
 } from "@/db/questions/mutate-question";
 import {
@@ -101,6 +102,52 @@ describe("multiple-choice question storage (issue #114)", () => {
       { optionText: "3", position: 0, isCorrect: false },
       { optionText: "4", position: 1, isCorrect: true },
     ]);
+  });
+
+  it("shuffles the stored option order and keeps the correct flag on its text", async () => {
+    await seedAssignment(11406);
+    const questionId = await seedMultipleChoiceQuestion(
+      11406,
+      "1 + 1 = ?",
+      options,
+      0,
+    );
+    await db.run(
+      sql`UPDATE \`questions\` SET \`breakdown\` = 'Because 1 + 1 = 2.' WHERE \`id\` = ${questionId}`,
+    );
+
+    await dbShuffleQuestionOptions(questionId);
+
+    const shuffled = await getQuestionOptions(questionId);
+    expect(shuffled).not.toEqual([
+      { optionText: "1", position: 0, isCorrect: false },
+      { optionText: "2", position: 1, isCorrect: true },
+      { optionText: "3", position: 2, isCorrect: false },
+    ]);
+    expect(shuffled.map((option) => option.position)).toEqual([0, 1, 2]);
+    expect(
+      shuffled.filter((option) => option.isCorrect).map((option) => option.optionText),
+    ).toEqual(["2"]);
+    expect([...shuffled.map((option) => option.optionText)].sort()).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+
+    const questionRows = (await db.all(sql`SELECT
+      \`question_text\`, \`answer\`, \`breakdown\`, \`question_type\`
+      FROM \`questions\` WHERE \`id\` = ${questionId}`)) as Array<{
+      question_text: string;
+      answer: string;
+      breakdown: string | null;
+      question_type: string;
+    }>;
+    expect(questionRows[0]).toEqual({
+      question_text: "1 + 1 = ?",
+      answer: "2",
+      breakdown: "Because 1 + 1 = 2.",
+      question_type: "multiple_choice",
+    });
   });
 
   it("removes the options when the question is deleted", async () => {

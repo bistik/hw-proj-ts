@@ -3,6 +3,7 @@ import { requireUserOwnsCourse } from "@/db/authz";
 import {
   dbCreateQuestion,
   dbDeleteQuestion,
+  dbShuffleQuestionOptions,
   dbUpdateQuestion,
 } from "@/db/questions/mutate-question";
 import { dbGetQuestionByIdAndAuthor } from "@/db/questions/get-questions";
@@ -11,6 +12,7 @@ import {
   deleteQuestionSchema,
   questionFormSchema,
   questionUpdateFormSchema,
+  shuffleQuestionOptionsSchema,
 } from "@/schemas/course-schema";
 import { createServerFn } from "@tanstack/react-start";
 
@@ -61,6 +63,31 @@ export const updateQuestion = createServerFn({ method: "POST" })
     } catch (err) {
       console.error(`Error in updating question ${data.questionId}`, err);
       throw new Error("Could not update question", { cause: err });
+    }
+  });
+
+/**
+ * Shuffles the stored option order of a multiple-choice question. The
+ * ownership check uses the session user. The function never changes the
+ * question text, answer, or breakdown, and returns the new option order.
+ */
+export const shuffleQuestionOptions = createServerFn({ method: "POST" })
+  .validator(shuffleQuestionOptionsSchema)
+  .middleware([authMiddleware])
+  .handler(async ({ data, context }) => {
+    const question = await dbGetQuestionByIdAndAuthor(
+      data.questionId,
+      context.user.id,
+    );
+    if (!question) throw new Error("Question not found");
+    if (question.questionType !== "multiple_choice") {
+      throw new Error("Only multiple-choice questions can be shuffled");
+    }
+    try {
+      return await dbShuffleQuestionOptions(data.questionId);
+    } catch (err) {
+      console.error(`Error in shuffling question ${data.questionId}`, err);
+      throw new Error("Could not shuffle options", { cause: err });
     }
   });
 

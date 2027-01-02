@@ -1,5 +1,6 @@
-import { max, eq } from "drizzle-orm";
+import { asc, max, eq } from "drizzle-orm";
 import { db } from "@/db/";
+import { shuffleItems } from "@/lib/shuffle";
 import {
   questionOptionsTable,
   questionsTable,
@@ -191,6 +192,41 @@ export async function dbUpdateQuestion(
     }
 
     return updated;
+  });
+}
+
+/**
+ * Shuffles the stored option order of a multiple-choice question. The
+ * options are read in position order, shuffled as whole objects (so the
+ * correct flag stays with its option text), then replaced in one
+ * transaction. The questions row is never updated: question text,
+ * answer, type, and breakdown stay unchanged.
+ */
+export async function dbShuffleQuestionOptions(questionId: number) {
+  return db.transaction(async (tx) => {
+    const options = await tx
+      .select({
+        optionText: questionOptionsTable.optionText,
+        isCorrect: questionOptionsTable.isCorrect,
+      })
+      .from(questionOptionsTable)
+      .where(eq(questionOptionsTable.questionId, questionId))
+      .orderBy(asc(questionOptionsTable.position));
+
+    if (options.length < 2) {
+      throw new Error("A multiple-choice question needs at least two options");
+    }
+
+    const shuffled = shuffleItems(options);
+
+    // Delete and reinsert instead of updating positions in place: the
+    // unique (question_id, position) index rejects a direct permutation.
+    await tx
+      .delete(questionOptionsTable)
+      .where(eq(questionOptionsTable.questionId, questionId));
+    await insertQuestionOptions(tx, questionId, shuffled);
+
+    return shuffled;
   });
 }
 

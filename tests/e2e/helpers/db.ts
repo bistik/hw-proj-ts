@@ -359,6 +359,29 @@ export async function getQuestionBreakdown(
   return String(row.breakdown);
 }
 
+/** Sets the stored solution breakdown of one question. */
+export async function setQuestionBreakdown(
+  questionId: number,
+  breakdown: string | null,
+): Promise<void> {
+  await client.execute({
+    sql: "UPDATE questions SET breakdown = ? WHERE id = ?",
+    args: [breakdown, questionId],
+  });
+}
+
+/** Reads the stored answer text of one question. */
+export async function getQuestionAnswer(
+  questionId: number,
+): Promise<string | null> {
+  const result = await client.execute({
+    sql: "SELECT answer FROM questions WHERE id = ?",
+    args: [questionId],
+  });
+  const row = result.rows[0];
+  return row === undefined ? null : String(row.answer);
+}
+
 /**
  * Seeds one multiple-choice question for an assignment directly in the e2e
  * database (issue #114). The question gets the given position and stores

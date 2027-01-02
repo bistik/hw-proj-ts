@@ -13,6 +13,9 @@ type QuestionFormFieldsProps = {
   questionTextField: AnyFieldApi;
   answerField: AnyFieldApi;
   optionsField: AnyFieldApi;
+  /** Present only on the edit page of a stored multiple-choice question. */
+  onShuffleOptions?: () => void;
+  isShuffling?: boolean;
 };
 
 function fieldErrorMessage(field: AnyFieldApi): string | undefined {
@@ -30,6 +33,8 @@ export function QuestionFormFields({
   questionTextField,
   answerField,
   optionsField,
+  onShuffleOptions,
+  isShuffling = false,
 }: QuestionFormFieldsProps) {
   const idPrefix = useId();
   const questionType = questionTypeField.state.value as QuestionType;
@@ -129,13 +134,31 @@ export function QuestionFormFields({
               </div>
             );
           })}
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={addOption}
-          >
-            Add option
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={addOption}
+            >
+              Add option
+            </button>
+            {onShuffleOptions && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={isShuffling}
+                onClick={onShuffleOptions}
+              >
+                {isShuffling && (
+                  <span
+                    className="loading loading-spinner"
+                    aria-hidden="true"
+                  ></span>
+                )}
+                Shuffle options
+              </button>
+            )}
+          </div>
           {optionsError && <p className="label text-error">{optionsError}</p>}
         </div>
       )}
