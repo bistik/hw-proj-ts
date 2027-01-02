@@ -42,4 +42,6 @@ Deploys to **Cloudflare Workers** (config in `wrangler.jsonc`). A push to `main`
 2. Applies Drizzle migrations to Turso (a failure aborts the deploy).
 3. Runs `wrangler deploy`.
 
-Secrets are not in `wrangler.jsonc`. Set them with `wrangler secret put <NAME>` (for example `OPENCODE_API_KEY`). Non-secret vars (such as `EMAIL_FROM`) go in the `vars` block of `wrangler.jsonc`. To deploy manually, run `npm run deploy:local`.
+Secrets are not in `wrangler.jsonc`. Set them with `wrangler secret put <NAME>` (for example `OPENCODE_API_KEY` and `TURNSTILE_SECRET`). Non-secret vars (such as `EMAIL_FROM`, `TURNSTILE_SITE_KEY`, and `TURNSTILE_HOSTNAMES`) go in the `vars` block of `wrangler.jsonc`. To deploy manually, run `npm run deploy:local`.
+
+Turnstile protects the `/sign-up` form and the `POST /api/auth/sign-up/email` endpoint. Create a Turnstile widget in the Cloudflare dashboard for the app hostnames, then set `TURNSTILE_SITE_KEY` and `TURNSTILE_HOSTNAMES` in `wrangler.jsonc` and `TURNSTILE_SECRET` with `wrangler secret put TURNSTILE_SECRET`. For local development, put the same values in `.dev.vars`. Siteverify must report the `signup` action and a hostname in `TURNSTILE_HOSTNAMES` (or the `BETTER_AUTH_URL` hostname). The E2E suites use a local siteverify mock instead of the Cloudflare endpoint.

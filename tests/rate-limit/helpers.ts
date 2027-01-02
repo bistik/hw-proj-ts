@@ -2,6 +2,7 @@ import {
   countMailpitMessages,
   type MailpitMessageSummary,
 } from "../e2e/helpers/mailpit";
+import { E2E_TURNSTILE_TOKEN } from "../e2e/helpers/turnstile";
 
 // This suite runs its own dev server on a dedicated port (see
 // playwright.rate-limit.config.ts). The main e2e server uses port 3100.
@@ -53,6 +54,8 @@ export async function signUpViaApi(user: {
       "Content-Type": "application/json",
       // better-auth rejects a null origin; send the app's own base URL.
       Origin: BASE_URL,
+      // Sign-up requires a Turnstile token; the E2E mock accepts this one.
+      "x-captcha-response": E2E_TURNSTILE_TOKEN,
     },
     body: JSON.stringify(user),
   });

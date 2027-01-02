@@ -11,6 +11,9 @@ import { sendVerificationEmail } from "@/lib/email/verification";
 import { sendPasswordResetEmail } from "@/lib/email/password-reset";
 import { dbConvertInviteToEnrollment } from "@/db/invites/mutate-invite";
 import { dbGetPendingInvitesByEmail } from "@/db/invites/get-invite";
+import { createTurnstileCaptchaPlugin } from "@/lib/turnstile";
+
+const turnstileCaptcha = createTurnstileCaptchaPlugin();
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -49,7 +52,7 @@ export const auth = betterAuth({
       clientSecret: env("GOOGLE_CLIENT_SECRET"),
     },
   },
-  plugins: [tanstackStartCookies()],
+  plugins: [tanstackStartCookies(), turnstileCaptcha],
   // Issue #26: better-auth owns the verification flow. sendOnSignUp sends a
   // verification email for every new sign-up, and the signed link in the
   // email carries the token that flips email_verified when followed. The

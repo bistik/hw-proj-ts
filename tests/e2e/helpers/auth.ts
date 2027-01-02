@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { ensureEmailVerified } from "./db";
+import { E2E_TURNSTILE_TOKEN } from "./turnstile";
 import { TEST_USER } from "../test-user";
 
 // The E2E webServer runs on a dedicated port (see playwright.config.ts, which
@@ -27,6 +28,9 @@ export async function signUpViaApi(user: {
       // better-auth rejects null-origin requests (MISSING_OR_NULL_ORIGIN);
       // present the app's own base URL, its only trusted origin.
       Origin: BASE_URL,
+      // Sign-up requires a Turnstile token. The E2E mock siteverify server
+      // accepts this fixed test token.
+      "x-captcha-response": E2E_TURNSTILE_TOKEN,
     },
     body: JSON.stringify(user),
   });

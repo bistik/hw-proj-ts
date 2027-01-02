@@ -29,6 +29,14 @@
     // .dev.vars (see .dev.vars.example).
     "OPENCODE_MODEL": "mimo-v2.6-flash",
     "OPENCODE_BASE_URL": "https://opencode.ai/inference/go/openai/v1",
+    // Cloudflare Turnstile bot protection on /sign-up. TURNSTILE_SITE_KEY is
+    // the public widget site key created in the Cloudflare dashboard.
+    // TURNSTILE_SECRET is a Worker secret set with `wrangler secret put`.
+    // TURNSTILE_HOSTNAMES is the comma-separated allowlist of frontend
+    // hostnames accepted from siteverify; leave empty to use the hostname
+    // from BETTER_AUTH_URL.
+    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_HOSTNAMES": "",
   },
   "observability": {
     "enabled": true,

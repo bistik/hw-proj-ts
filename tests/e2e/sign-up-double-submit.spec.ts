@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { installMockTurnstile } from "./helpers/turnstile";
 
 // Issue #60: the /sign-up form must guard against double submission.
 // While better-auth creates the account, the [Signup] button must
@@ -104,6 +105,10 @@ async function clickSignUpButton(
 }
 
 test.describe("sign-up double submission guard (issue #60)", () => {
+  test.beforeEach(async ({ page }) => {
+    await installMockTurnstile(page);
+  });
+
   test("the Signup button is disabled while the form submits", async ({
     page,
   }) => {

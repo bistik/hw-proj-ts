@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { loginViaUi } from "./helpers/auth";
 import { seedAssignments, seedCourse, seedQuestions } from "./helpers/db";
+import { installMockTurnstile } from "./helpers/turnstile";
 import { TEST_USER } from "./test-user";
 
 // Issue #64: seven forms ran the whole schema in a form-level onBlur
@@ -45,6 +46,10 @@ const fieldsetTextareaOf = (page: Page, legend: string) =>
   page.locator(`fieldset:has(legend:text-is("${legend}")) textarea`);
 
 test.describe("sign-up form (issue #64)", () => {
+  test.beforeEach(async ({ page }) => {
+    await installMockTurnstile(page);
+  });
+
   test("typing a valid password shows no stale error under it", async ({
     page,
   }) => {

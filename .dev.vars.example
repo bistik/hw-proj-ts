@@ -13,3 +13,10 @@ OPENCODE_MODEL=
 # stand-in service for tests. Default:
 # https://opencode.ai/inference/go/openai/v1
 OPENCODE_BASE_URL=
+
+# Cloudflare Turnstile bot protection on /sign-up. The public site key and
+# hostname list also live in wrangler.jsonc vars for production. Set the
+# secret with: wrangler secret put TURNSTILE_SECRET
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET=
+TURNSTILE_HOSTNAMES=

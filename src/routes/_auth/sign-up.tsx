@@ -1,9 +1,18 @@
 import { authClient } from "@/lib/auth-client";
+import FormErrorAlert from "@/components/form-error-alert";
+import {
+  TurnstileWidget,
+  type TurnstileWidgetHandle,
+} from "@/components/turnstile-widget";
+import { TURNSTILE_CAPTCHA_HEADER } from "@/lib/turnstile-constants";
+import { getTurnstileConfig } from "@/server/turnstile/get-turnstile-config";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useRef, useState } from "react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/_auth/sign-up")({
+  loader: async () => await getTurnstileConfig(),
   component: RouteComponent,
 });
 
@@ -37,29 +46,60 @@ const formSchema = z
 
 function RouteComponent() {
   const navigate = useNavigate();
+  const turnstileConfig = Route.useLoaderData();
+  const turnstileRef = useRef<TurnstileWidgetHandle>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const resetTurnstile = () => {
+    setTurnstileToken(null);
+    turnstileRef.current?.reset();
+  };
+
   const createUser = async ({ value }: { value: FormCredentials }) => {
-    await authClient.signUp.email(
-      {
-        email: value.email,
-        name: value.name,
-        password: value.password,
-      },
-      {
-        onSuccess: async (ctx) => {
-          // The flag tells the dashboard that this visit comes from a
-          // successful sign-up, so it greets the user and asks them to
-          // verify the email address (issue #60).
-          await navigate({
-            to: "/dashboard",
-            search: { signUp: true },
-            replace: true,
-          });
+    if (!turnstileToken) {
+      setSubmitError("Please complete the verification before signing up.");
+      return;
+    }
+    setSubmitError(null);
+
+    try {
+      await authClient.signUp.email(
+        {
+          email: value.email,
+          name: value.name,
+          password: value.password,
         },
-        onError: (ctx) => {
-          alert(ctx.error.message);
+        {
+          headers: {
+            [TURNSTILE_CAPTCHA_HEADER]: turnstileToken,
+          },
+          onSuccess: async (ctx) => {
+            // The flag tells the dashboard that this visit comes from a
+            // successful sign-up, so it greets the user and asks them to
+            // verify the email address (issue #60).
+            await navigate({
+              to: "/dashboard",
+              search: { signUp: true },
+              replace: true,
+            });
+          },
+          onError: (ctx) => {
+            // The token was redeemed by the sign-up attempt; request a new
+            // one before the user can try again.
+            resetTurnstile();
+            alert(ctx.error.message);
+          },
         },
-      },
-    );
+      );
+    } catch (error) {
+      resetTurnstile();
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.",
+      );
+    }
   };
   const form = useForm({
     defaultValues: defaultCredentials,
@@ -82,6 +122,7 @@ function RouteComponent() {
       }}
     >
       <h2 className="text-2xl my-4">Sign up</h2>
+      {submitError && <FormErrorAlert errorMsg={submitError} />}
       <form.Field
         name="name"
         validators={{ onBlur: formSchema.shape.name }}
@@ -183,6 +224,17 @@ function RouteComponent() {
           );
         }}
       </form.Field>
+      <div className="my-2">
+        <TurnstileWidget
+          ref={turnstileRef}
+          siteKey={turnstileConfig.siteKey}
+          action={turnstileConfig.action}
+          onToken={(token) => {
+            setTurnstileToken(token);
+            if (token) setSubmitError(null);
+          }}
+        />
+      </div>
       {/* Issue #60: the button must not accept a second submission
           while better-auth creates the account. The label stays
           "Signup" (no "Signing up..." swap) so the accessible name is
