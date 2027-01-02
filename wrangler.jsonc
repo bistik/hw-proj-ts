@@ -32,10 +32,10 @@
     // Cloudflare Turnstile bot protection on /sign-up. Set the public site
     // key here, and set TURNSTILE_SECRET with `wrangler secret put`.
     // Turnstile stays disabled while TURNSTILE_SITE_KEY is empty.
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHNaluxx0qgQ7CsE",
     // Comma-separated frontend hostnames accepted from siteverify. Leave
     // empty to use the hostname from BETTER_AUTH_URL.
-    "TURNSTILE_HOSTNAMES": "",
+    "TURNSTILE_HOSTNAMES": "ldh.bianes.dev",
   },
   "observability": {
     "enabled": true,
