@@ -8,12 +8,21 @@ import { db } from "@/db/";
  * Rows whose item row is missing (no FK on item_id — see schema notes) are
  * skipped, so a stale outline row cannot break the outline list.
  */
-export type CourseItemView = {
-  itemType: "lesson" | "assignment";
-  id: number;
-  title: string;
-  position: number;
-};
+export type CourseItemView =
+  | {
+      itemType: "lesson";
+      id: number;
+      title: string;
+      position: number;
+    }
+  | {
+      itemType: "assignment";
+      id: number;
+      title: string;
+      position: number;
+      /** Number of questions in the assignment. */
+      questionCount: number;
+    };
 
 /**
  * All outline rows of one course in course_items.position order (issue #33),
@@ -44,7 +53,10 @@ export async function dbGetCourseItemsByCourse(
             asc(courseItemsTable.position),
         },
         lessons: { columns: { id: true, title: true } },
-        assignments: { columns: { id: true, title: true } },
+        assignments: {
+          columns: { id: true, title: true },
+          with: { questions: { columns: { id: true } } },
+        },
       },
     });
     if (!course) return [];
@@ -76,6 +88,7 @@ export async function dbGetCourseItemsByCourse(
             id: assignment.id,
             title: assignment.title,
             position,
+            questionCount: assignment.questions.length,
           });
         }
       }

@@ -16,6 +16,8 @@ type AuthorCourseItemCardProps = {
   /** Id of the lesson/assignment row the outline row points at. */
   itemId: number;
   title: string;
+  /** Number of questions in the assignment; assignment cards only. */
+  questionCount?: number;
   courseId: string;
   /** No item sits above the first card, so it shows no "Move up". */
   isFirst: boolean;
@@ -68,6 +70,7 @@ export default function AuthorCourseItemCard({
   itemType,
   itemId,
   title,
+  questionCount,
   courseId,
   isFirst,
   isLast,
@@ -152,88 +155,96 @@ export default function AuthorCourseItemCard({
         </span>
       </div>
 
-      {/* Main window content area: the move controls and the delete
-          action. [Move down] calls the moveCourseItemDown server fn
+      {/* Main window content area: the question count (assignment cards
+          only) on the left, and the move controls and delete action on
+          the right. [Move down] calls the moveCourseItemDown server fn
           through the route's onMoveDown handler (issue #43); [Move up]
           calls the moveCourseItemUp server fn through the route's
           onMoveUp handler (issue #44). Both item types carry a delete
           action (issues #40 and #41), so the body always renders. */}
       <div className="card-body">
         {deleteError !== null && <FormErrorAlert errorMsg={deleteError} />}
-        <div className="card-actions justify-end">
-          {showMoveUp && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm">
+            {itemType === "assignment" && questionCount !== undefined
+              ? `${questionCount} ${questionCount === 1 ? "question" : "questions"}`
+              : null}
+          </span>
+          <div className="card-actions">
+            {showMoveUp && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={moveDisabled}
+                onClick={onMoveUp}
+              >
+                {moveUpPending ? (
+                  // daisyUI spinner while the move server fn runs, like the
+                  // ConfirmModal's Okay button (issue #43).
+                  <span className="loading loading-spinner"></span>
+                ) : (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    className="inline-block h-4 w-4 stroke-current"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.25"
+                      d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18"
+                    />
+                  </svg>
+                )}
+                Move up
+              </button>
+            )}
+            {showMoveDown && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={moveDisabled}
+                onClick={onMoveDown}
+              >
+                {moveDownPending ? (
+                  // daisyUI spinner while the move server fn runs, like the
+                  // ConfirmModal's Okay button (issue #43).
+                  <span className="loading loading-spinner"></span>
+                ) : (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    className="inline-block h-4 w-4 stroke-current"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.25"
+                      d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3"
+                    />
+                  </svg>
+                )}
+                Move down
+              </button>
+            )}
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={moveDisabled}
-              onClick={onMoveUp}
+              className="btn btn-error btn-sm"
+              onClick={() => {
+                // A new delete attempt clears the error from the
+                // previous one, so the alert always shows the outcome
+                // of the latest attempt.
+                setDeleteError(null);
+                setDeleteOpen(true);
+              }}
             >
-              {moveUpPending ? (
-                // daisyUI spinner while the move server fn runs, like the
-                // ConfirmModal's Okay button (issue #43).
-                <span className="loading loading-spinner"></span>
-              ) : (
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  className="inline-block h-4 w-4 stroke-current"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.25"
-                    d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18"
-                  />
-                </svg>
-              )}
-              Move up
+              {itemType === "lesson" ? "Delete lesson" : "Delete assignment"}
             </button>
-          )}
-          {showMoveDown && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={moveDisabled}
-              onClick={onMoveDown}
-            >
-              {moveDownPending ? (
-                // daisyUI spinner while the move server fn runs, like the
-                // ConfirmModal's Okay button (issue #43).
-                <span className="loading loading-spinner"></span>
-              ) : (
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  className="inline-block h-4 w-4 stroke-current"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2.25"
-                    d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3"
-                  />
-                </svg>
-              )}
-              Move down
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-error btn-sm"
-            onClick={() => {
-              // A new delete attempt clears the error from the
-              // previous one, so the alert always shows the outcome
-              // of the latest attempt.
-              setDeleteError(null);
-              setDeleteOpen(true);
-            }}
-          >
-            {itemType === "lesson" ? "Delete lesson" : "Delete assignment"}
-          </button>
+          </div>
         </div>
       </div>
 
