@@ -13,3 +13,12 @@ OPENCODE_MODEL=
 # stand-in service for tests. Default:
 # https://opencode.ai/inference/go/openai/v1
 OPENCODE_BASE_URL=
+
+# Cloudflare Turnstile bot protection on /sign-up. Turnstile stays disabled
+# while either TURNSTILE_SITE_KEY or TURNSTILE_SECRET is empty. In production
+# the secret goes through `wrangler secret put TURNSTILE_SECRET`.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET=
+# Comma-separated hostnames accepted from Cloudflare siteverify. Defaults to
+# the hostname in BETTER_AUTH_URL.
+TURNSTILE_HOSTNAMES=
