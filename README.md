@@ -43,3 +43,13 @@ Deploys to **Cloudflare Workers** (config in `wrangler.jsonc`). A push to `main`
 3. Runs `wrangler deploy`.
 
 Secrets are not in `wrangler.jsonc`. Set them with `wrangler secret put <NAME>` (for example `OPENCODE_API_KEY`). Non-secret vars (such as `EMAIL_FROM`) go in the `vars` block of `wrangler.jsonc`. To deploy manually, run `npm run deploy:local`.
+
+### Turnstile on /sign-up
+
+The sign-up page uses Cloudflare Turnstile when both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` are set. Set the public site key in `wrangler.jsonc` vars and store the secret with:
+
+```sh
+wrangler secret put TURNSTILE_SECRET
+```
+
+Optionally set `TURNSTILE_HOSTNAMES` to a comma-separated frontend hostname allowlist. When it is empty, the app uses the hostname from `BETTER_AUTH_URL`. Turnstile stays disabled while either value is empty.
